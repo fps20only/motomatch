@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+const slant = "skewX(-12)";
+const divider = `translate(0 24) ${slant}`;
 const sweeping = ref(false);
 function preview(event: PointerEvent) {
 	if (
@@ -23,7 +25,7 @@ function preview(event: PointerEvent) {
 		@animationcancel="sweeping = false"
 	>
 		<span class="sr">MotoMatch</span>
-		<svg viewBox="0 0 268 48" aria-hidden="true">
+		<svg viewBox="0 0 216 48" aria-hidden="true">
 			<defs>
 				<path
 					id="mm-m"
@@ -35,32 +37,26 @@ function preview(event: PointerEvent) {
 					d="M7 0h8q7 0 7 7v10q0 7-7 7H7q-7 0-7-7V7q0-7 7-7Zm2 5.5q-2 0-2 2v9q0 2 2 2h4q2 0 2-2v-9q0-2-2-2Z"
 				/>
 				<path id="mm-t" d="M0 0h20v6h-6.5v18h-7V6H0Z" />
-				<g id="mm-logo">
-					<path
-						transform="translate(0 9)"
-						d="M0 28 13 2h9L9 28zm13 0L26 2h9l-3 14L41 2h5v26h-8V17l-7 11h-7l2-11-5 11Z"
-					/>
-					<g transform="translate(57 12) skewX(-12)">
-						<g fill="currentColor">
-							<use href="#mm-m" />
-							<use href="#mm-o" x="26" />
-							<use href="#mm-t" x="49" />
-							<use href="#mm-o" x="70" />
-						</g>
-						<use href="#mm-m" x="95" />
-						<path
-							fill-rule="evenodd"
-							d="M120 24l7-24h10l7 24h-7.5l-1-4.5h-7l-1 4.5Zm9.7-10h4.6L132 5Z"
-						/>
-						<use href="#mm-t" x="143" />
-						<path
-							d="M171 0h8q7 0 7 7v3h-7V8q0-2.5-2-2.5h-4q-2 0-2 2v9q0 2 2 2h4q2 0 2-2.5v-2h7v3q0 7-7 7h-8q-7 0-7-7V7q0-7 7-7Z"
-						/>
-						<path d="M188 0h7v9h7V0h7v24h-7v-9h-7v9h-7Z" />
+				<g id="mm-logo" :transform="`translate(6 12) ${slant}`">
+					<g fill="currentColor">
+						<use href="#mm-m" />
+						<use href="#mm-o" x="26" />
+						<use href="#mm-t" x="49" />
+						<use href="#mm-o" x="70" />
 					</g>
+					<use href="#mm-m" x="95" />
+					<path
+						fill-rule="evenodd"
+						d="M120 24l7-24h10l7 24h-7.5l-1-4.5h-7l-1 4.5Zm9.7-10h4.6L132 5Z"
+					/>
+					<use href="#mm-t" x="143" />
+					<path
+						d="M171 0h8q7 0 7 7v3h-7V8q0-2.5-2-2.5h-4q-2 0-2 2v9q0 2 2 2h4q2 0 2-2.5v-2h7v3q0 7-7 7h-8q-7 0-7-7V7q0-7 7-7Z"
+					/>
+					<path d="M188 0h7v9h7V0h7v24h-7v-9h-7v9h-7Z" />
 				</g>
-				<clipPath id="mm-reveal">
-					<rect class="sweep" x="-268" width="268" height="48" />
+				<clipPath id="mm-reveal" :transform="divider">
+					<rect class="sweep" x="-216" y="-24" width="216" height="48" />
 				</clipPath>
 			</defs>
 			<use href="#mm-logo" />
@@ -71,8 +67,10 @@ function preview(event: PointerEvent) {
 				color="var(--blue)"
 			/>
 			<g class="sweep handle">
-				<path d="M0 4v40" stroke="white" stroke-width="4" />
-				<path d="M0 4v40" stroke="var(--blue)" stroke-width="2" />
+				<g :transform="divider">
+					<path d="M0 -20v40" stroke="white" stroke-width="4" />
+					<path d="M0 -20v40" stroke="var(--blue)" stroke-width="2" />
+				</g>
 				<circle cy="24" r="9" stroke="white" stroke-width="1.5" />
 				<path
 					d="m-2.5 21.5-2.5 2.5 2.5 2.5m5-5 2.5 2.5-2.5 2.5"
@@ -93,7 +91,7 @@ function preview(event: PointerEvent) {
 	color: var(--ink);
 }
 .brand svg {
-	width: clamp(168px, 18vw, 224px);
+	width: clamp(136px, 14.5vw, 180px);
 	height: auto;
 	fill: var(--blue);
 	stroke: none;

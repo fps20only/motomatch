@@ -301,6 +301,19 @@ test("The logo wipes once in both directions and respects reduced motion", async
 	const p = await visit(t);
 	const logo = p.getByRole("link", { name: "MotoMatch", exact: true });
 	assert.equal(await logo.getAttribute("href"), "#compare");
+	const [letters, mask, line] = await logo
+		.locator("#mm-logo, #mm-reveal, .handle > g")
+		.evaluateAll((nodes) =>
+			nodes.map((node) => {
+				const { c, e, f } = new DOMMatrix(getComputedStyle(node).transform);
+				return { c, e, f };
+			}),
+		);
+	assert.ok(letters.c < 0);
+	assert.equal(mask.c, letters.c);
+	assert.equal(line.c, letters.c);
+	assert.equal(line.e, mask.e);
+	assert.equal(line.f, mask.f);
 	await logo.hover();
 	assert.equal(
 		await logo.evaluate((el) => el.getAnimations({ subtree: true }).length),
