@@ -128,6 +128,30 @@ test("Wipe position, zoom, panning, overlay, reset and expanded view", async (t)
 		"Рядом",
 	);
 });
+test("Expanded gallery keeps photo margins out of the horizontal scroll area", async (t) => {
+	const p = await visit(t);
+	await p.locator("#full").click();
+	for (const [width, height] of [
+		[1366, 768],
+		[390, 844],
+		[844, 390],
+	]) {
+		await p.setViewportSize({ width, height });
+		for (const mode of ["pair", "wipe", "blend"]) {
+			await p.locator(`[data-mode="${mode}"]`).click();
+			for (let angle = 0; angle < 8; angle++) {
+				await p.locator(".shot").nth(angle).click();
+				assert.equal(
+					await p
+						.locator("#compare")
+						.evaluate((el) => el.scrollWidth - el.clientWidth),
+					0,
+					JSON.stringify({ width, height, mode, angle }),
+				);
+			}
+		}
+	}
+});
 test("Switching modes preserves headings, stage and controls in both layouts", async (t) => {
 	const p = await visit(t);
 	for (const width of [320, 390, 680, 768, 1280, 1920]) {

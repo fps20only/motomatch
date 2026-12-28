@@ -898,7 +898,7 @@ body.focus {
 	flex-direction: column;
 	justify-content: space-between;
 	flex: auto;
-	overflow: visible;
+	overflow: clip;
 }
 .focus .arena {
 	width: 100%;
