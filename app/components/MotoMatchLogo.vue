@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+defineProps<{ href?: string }>();
 const slant = "skewX(-12)";
 const divider = `translate(0 24) ${slant}`;
 const sweeping = ref(false);
@@ -19,7 +20,7 @@ function preview(event: PointerEvent) {
 	<a
 		class="brand"
 		:class="{ sweeping }"
-		href="#compare"
+		:href="href ?? '#compare'"
 		@pointerenter="preview"
 		@animationend="sweeping = false"
 		@animationcancel="sweeping = false"

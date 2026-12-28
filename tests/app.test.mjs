@@ -3,7 +3,9 @@ import { existsSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { bikes } from "../shared/site.ts";
+import { catalog } from "../shared/catalog.ts";
+
+const { bikes } = catalog.featured;
 
 let browser;
 const url = pathToFileURL("outputs/MotoMatch.html").href;

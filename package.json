@@ -5,6 +5,7 @@
 	"scripts": {
 		"dev": "nuxt dev",
 		"generate": "nuxt generate",
+		"postgenerate": "node scripts/og.mjs --missing",
 		"preview": "node scripts/preview.mjs",
 		"build": "npm run generate",
 		"offline": "node scripts/offline.mjs",

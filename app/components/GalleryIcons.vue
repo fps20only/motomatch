@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import type { Pair } from "../../shared/site";
 import { renderCovers } from "../utils/plates";
 
+const props = defineProps<{ bikes: Pair }>();
 const covers = ref("");
 onMounted(() => {
-	covers.value = renderCovers();
+	covers.value = renderCovers(props.bikes);
 });
 </script>
 

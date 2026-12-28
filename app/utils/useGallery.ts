@@ -8,9 +8,10 @@ import {
 	useTemplateRef,
 	watch,
 } from "vue";
-import { views } from "../../shared/site";
-import { at } from "./at";
-import { dimensions } from "./dimensions";
+import { at } from "../../shared/at";
+import { geometry } from "../../shared/geometry";
+import { type Pair, views } from "../../shared/site";
+
 import { useUrlState } from "./useUrlState";
 
 function percentage(value: string | null) {
@@ -23,7 +24,7 @@ function offset(value: string | null) {
 	return value && /^-?\d{1,2}(\.\d)?$/.test(value) ? Number(value) / 100 : 0;
 }
 
-export function useGallery(images: string[][]) {
+export function useGallery(bikes: Pair, images: string[][]) {
 	const $ = <T extends HTMLElement = HTMLElement>(s: string) => {
 		const node = document.querySelector<T>(s);
 		if (!node) throw new Error(s);
@@ -52,85 +53,7 @@ export function useGallery(images: string[][]) {
 		"сзади",
 		"сзади слева",
 	];
-	// Coordinates in the original photograph scaled to a width of 1000 units.
-	// x = midpoint between axles in profile, tread centre head-on, or the
-	// outward edge of the near tyre in three-quarter views (excluding the fender).
-	// All references are photo units per metre, measured at the near wheel in ¾.
-	type Shot = [
-		x: number,
-		ground: number,
-		top: number,
-		left: number,
-		right: number,
-		reference: number,
-	];
-	const perMetre = (span: number, mm: number) => (span * 1000) / mm;
-	// Scale front and rear views from ground contact to the highest mirror.
-	function headOn(
-		heightMm: number,
-		x: number,
-		ground: number,
-		top: number,
-		left: number,
-		right: number,
-	): Shot {
-		return [x, ground, top, left, right, perMetre(ground - top, heightMm)];
-	}
-	const [voge, cf] = dimensions;
-	const layout: Shot[][] = [
-		[
-			[483.5, 635, 123, 90, 918, perMetre(552.5, voge.wheelbase)],
-			[160.55, 718, 71, 160, 875, perMetre(310, voge.front.diameter)],
-			headOn(voge.height, 506, 737.5, 92, 291, 728),
-			[840.63, 706, 55, 126, 841, perMetre(310, voge.front.diameter)],
-			[523, 636, 129, 84, 921, perMetre(555.5, voge.wheelbase)],
-			[156.64, 733, 72, 114, 836, perMetre(322, voge.rear.diameter)],
-			headOn(voge.height, 505, 743, 71, 296, 705),
-			[834.77, 704.5, 76, 160, 873, perMetre(319, voge.rear.diameter)],
-		],
-		[
-			[499.5, 530.5, 137, 191, 809, perMetre(430, cf.wheelbase)],
-			[278.52, 545.5, 121, 278, 722, perMetre(200, cf.front.diameter)],
-			headOn(cf.height, 497.5, 552, 115, 351, 649),
-			[734.77, 545, 122, 265, 736, perMetre(200, cf.front.diameter)],
-			[500, 529, 137, 194, 805, perMetre(425, cf.wheelbase)],
-			[284.77, 540.5, 126, 284, 716, perMetre(205, cf.rear.diameter)],
-			headOn(cf.height, 500, 544, 122.5, 365, 635),
-			[731.25, 539.5, 127, 268, 732, perMetre(205, cf.rear.diameter)],
-		],
-	];
-	// Centre the combined silhouettes about a shared tyre edge. Express the
-	// offset in metres so both photos move by the same screen distance.
-	const offsets = at(layout, 0).map((_, a) => {
-		if (a % 2 === 0) return 0;
-		const shots = layout.map((views) => at(views, a));
-		const left = Math.min(...shots.map(([x, , , l, , ref]) => (l - x) / ref));
-		const right = Math.max(...shots.map(([x, , , , r, ref]) => (r - x) / ref));
-		return (left + right) / 2;
-	});
-	function centre(shot: Shot, a: number) {
-		const [x, , , , , ref] = shot;
-		return x + at(offsets, a) * ref;
-	}
-	// Fit both photographs together, even when only one selector is moving.
-	function sharedScale(a: number, w: number, h: number, thumb: boolean) {
-		const maxHeight = h * (thumb ? 0.83 : a % 4 === 0 ? 0.905 : 0.88);
-		const halfWidth = w * (thumb ? 0.46 : 0.45);
-		return Math.min(
-			...layout.map((views) => {
-				const shot = at(views, a);
-				const [, ground, top, left, right, reference] = shot;
-				const mid = centre(shot, a);
-				return (
-					reference *
-					Math.min(
-						halfWidth / Math.max(mid - left, right - mid),
-						maxHeight / (ground - top),
-					)
-				);
-			}),
-		);
-	}
+	const { layout, centre, sharedScale, staticFrames } = geometry(bikes);
 	type Mode = "pair" | "wipe" | "blend";
 	type Config = {
 		mode: Mode;
@@ -189,7 +112,7 @@ export function useGallery(images: string[][]) {
 			layer.setAttribute("aria-hidden", "true");
 			layer.setAttribute(
 				"viewBox",
-				b === 0 ? "0 0 1000 800" : "0 0 1024 682.8",
+				at(bikes, b).gallery.viewBox ?? "0 0 1000 1000",
 			);
 			layer.setAttribute("preserveAspectRatio", "none");
 			layer.append(document.createElementNS(ns, "use"));
@@ -208,6 +131,7 @@ export function useGallery(images: string[][]) {
 		scale?: number,
 	) {
 		const thumb = scale === undefined;
+		const gallery = at(bikes, b).gallery;
 		const shot = at(at(layout, b), a);
 		const [, ground, , left, right, reference] = shot;
 		const mid = centre(shot, a);
@@ -215,25 +139,22 @@ export function useGallery(images: string[][]) {
 		const baseline = h * (thumb ? 0.92 : 0.934);
 		Object.assign(img.style, {
 			width: `${1000 * unit}px`,
-			height: `${(b === 0 ? 800 : 1707 / 2.56) * unit}px`,
+			height: `${((gallery.height * 1000) / gallery.width) * unit}px`,
 			left: `${w * 0.5 - mid * unit}px`,
 			top: `${baseline - ground * unit}px`,
 		});
-		alignLayer(img, b, a, "cover");
-		if (b === 1) alignLayer(img, b, a, "trim");
-		// The upright 675NK series already includes a studio shadow.
-		if (!thumb && b === 0) {
-			const shadow = $(".shade");
+		if (gallery.covers) alignLayer(img, b, a, "cover");
+		if (gallery.trim) alignLayer(img, b, a, "trim");
+		if (!thumb && gallery.shadow) {
+			const { tilts, contact, span } = gallery.shadow;
+			const shadow = $(`.cell[data-id="${b}"] .shade`);
 			shadow.className = `shade${a % 4 === 2 ? " front" : a % 2 ? " angle" : ""}`;
 			const nearLeft = a % 4 === 1;
-			const tilts = [0, -9.6, 0, 9, 0, -16, 0, 12];
 			shadow.style.setProperty("--tilt", `${at(tilts, a)}deg`);
 
 			const anchor = nearLeft ? 0.175 : 0.825;
 			shadow.style.setProperty("--origin", `${100 * anchor}%`);
 			// The two shadow lobes are 65% of the shade width apart.
-			const contact = [0, 278.5, 0, 721.5, 0, 277.5, 0, 708];
-			const span = [0, 462, 0, 461, 0, 457, 0, 453];
 			const size =
 				a % 2
 					? (at(span, a) * unit) / 0.65
@@ -599,6 +520,7 @@ export function useGallery(images: string[][]) {
 		document.documentElement.classList.remove("mono");
 	});
 	return {
+		staticFrames,
 		state,
 		mono,
 		mounted,

@@ -1,3 +1,4 @@
+import { catalog } from "./shared/catalog.ts";
 export default defineNuxtConfig({
 	compatibilityDate: "2025-07-15",
 	devtools: { enabled: false },
@@ -7,7 +8,7 @@ export default defineNuxtConfig({
 	experimental: { appManifest: false },
 	nitro: {
 		prerender: {
-			routes: ["/", "/robots.txt", "/sitemap.xml"],
+			routes: ["/", ...catalog.routes, "/robots.txt", "/sitemap.xml"],
 			failOnError: true,
 		},
 	},

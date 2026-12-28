@@ -1,17 +1,19 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { bikes, paths, thumbs } from "../shared/site.ts";
+import { catalog } from "../shared/catalog.ts";
+
+const bikes = catalog.models;
 
 // Build the static rail assets separately so nuxt generate needs no browser.
 const index = bikes.findIndex(({ id }) => id === process.argv[2]);
 if (index < 0)
-	throw new Error("Укажите идентификатор модели из shared/site.ts");
+	throw new Error("Укажите идентификатор модели из shared/catalog.ts");
 const browser = await chromium.launch(
 	existsSync(chromium.executablePath()) ? {} : { channel: "chrome" },
 );
 try {
 	const page = await browser.newPage();
-	for (const [angle, file] of paths[index].entries()) {
+	for (const [angle, file] of bikes[index].photos.entries()) {
 		const mime = bikes[index].format === "jpg" ? "jpeg" : "webp";
 		const src = readFileSync(`public/${file}`, "base64");
 		const variants = await page.evaluate(
@@ -51,7 +53,7 @@ try {
 		);
 		for (const [variant, data] of Object.entries(variants)) {
 			writeFileSync(
-				`public/${thumbs[index][angle][variant]}`,
+				`public/${bikes[index].thumbs[angle][variant]}`,
 				Buffer.from(data, "base64"),
 			);
 		}

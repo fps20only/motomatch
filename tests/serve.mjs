@@ -18,11 +18,11 @@ const types = {
 export async function serve() {
 	const server = createServer(async (req, res) => {
 		const pathname = req.url.split("?")[0];
-		const path = pathname === "/" ? "/index.html" : pathname;
+		const path = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
 		const type = types[extname(path)];
 		if (
 			!type ||
-			!/^\/(?:fonts\/|images\/|_nuxt\/)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.[a-z0-9]+$/.test(
+			!/^\/(?:(?:fonts|images|_nuxt)\/|(?:compare|bikes)\/(?:[a-z0-9-]+\/)?)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.[a-z0-9]+$/.test(
 				path,
 			)
 		) {

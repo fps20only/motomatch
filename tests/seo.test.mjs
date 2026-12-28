@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
-import { paths, thumbs } from "../shared/site.ts";
+import { catalog } from "../shared/catalog.ts";
 import { serve } from "./serve.mjs";
 
 const origin = "https://motomatch.chernikov.pro/";
+const canonical = new URL(catalog.featured.path, origin).href;
+const paths = catalog.featured.bikes.map((b) => b.photos);
+const thumbs = catalog.featured.bikes.map((b) => b.thumbs);
 let host;
 let browser;
 before(async () => {
@@ -96,18 +99,18 @@ test("Initial HTML is readable without scripts and names the canonical host", as
 	);
 	assert.equal(
 		await p.locator('link[rel="canonical"]').getAttribute("href"),
-		origin,
+		canonical,
 	);
 	assert.equal(
 		await p.locator('meta[property="og:url"]').getAttribute("content"),
-		origin,
+		canonical,
 	);
 	const schema = JSON.parse(
 		await p.locator('script[type="application/ld+json"]').textContent(),
 	);
 	const [site, page] = schema["@graph"];
 	assert.equal(site.url, origin);
-	assert.equal(page.url, origin);
+	assert.equal(page.url, canonical);
 	assert.deepEqual(
 		page.about.map((vehicle) => vehicle.name),
 		["VOGE R800", "CFMOTO 675NK"],
@@ -310,11 +313,11 @@ test("Nuxt restores the comparison from a copied URL and keeps the original cano
 	);
 	assert.equal(
 		await p.locator('link[rel="canonical"]').getAttribute("href"),
-		origin,
+		canonical,
 	);
 	assert.equal(
 		await p.locator('meta[property="og:url"]').getAttribute("content"),
-		origin,
+		canonical,
 	);
 	assert.equal(p.url(), saved.href);
 	await p.goto(host.url);
@@ -329,7 +332,7 @@ test("Back and Forward restore gallery and tab across anchor navigation", async 
 	await p.getByRole("button", { name: "Все", exact: true }).click();
 	const first = p.url();
 	await p.locator("a.brand").click();
-	await p.waitForURL(first + "#compare");
+	await p.waitForURL(`${first}#compare`);
 	await p.locator(".shot").nth(4).click();
 	await p.getByRole("button", { name: "Шасси", exact: true }).click();
 	const second = p.url();
@@ -364,24 +367,109 @@ test("Sitemap and robots agree with production URLs and all original shots exist
 	assert.ok(robots.includes(`Sitemap: ${origin}sitemap.xml`));
 	assert.ok(statSync(".output/public/index.html").size < 50000);
 	const map = readFileSync(".output/public/sitemap.xml", "utf8");
-	const parsed = await p.evaluate((text) => {
+	const pages = await p.evaluate((text) => {
 		const xml = new DOMParser().parseFromString(text, "application/xml");
-		return {
-			url: xml.querySelector("url > loc")?.textContent,
+		return Array.from(xml.querySelectorAll("url"), (entry) => ({
+			url: entry.querySelector("loc")?.textContent,
 			imgs: Array.from(
-				xml.getElementsByTagNameNS(
+				entry.getElementsByTagNameNS(
 					"http://www.google.com/schemas/sitemap-image/1.1",
 					"loc",
 				),
 				(n) => n.textContent,
 			),
-		};
+		}));
 	}, map);
-	assert.equal(parsed.url, origin);
+	assert.deepEqual(
+		pages.map((page) => page.url),
+		catalog.routes.map((path) => new URL(path, origin).href),
+	);
+	const parsed = pages.find((page) => page.url === canonical);
+	assert.ok(parsed);
 	assert.equal(parsed.imgs.length, 16);
 	assert.deepEqual(
 		parsed.imgs,
 		images.map((name) => origin + name),
 	);
 	for (const file of images) assert.ok(existsSync(`.output/public/${file}`));
+});
+
+test("Catalog routes have unique static pages, canonical URLs and local assets", async (t) => {
+	const p = await visit(t, true);
+	const titles = new Set();
+	for (const path of catalog.routes) {
+		const res = await p.request.get(new URL(path, host.url).href);
+		assert.equal(res.status(), 200, path);
+		const html = await res.text();
+		const title = html.match(/<title>(.+?)<\/title>/)?.[1];
+		assert.ok(title && !titles.has(title), path);
+		titles.add(title);
+		assert.ok(
+			html.includes(`rel="canonical" href="${new URL(path, origin).href}"`),
+			path,
+		);
+		assert.equal(html.match(/<h1[ >]/g)?.length, 1, path);
+	}
+	for (const pair of catalog.comparisons)
+		assert.ok(statSync(`.output/public/${pair.card}`).size > 10000);
+	for (const bike of catalog.models) {
+		for (const file of [
+			...bike.photos,
+			...bike.thumbs.flatMap((t) => [t.small, t.dense]),
+		])
+			assert.ok(existsSync(`.output/public/${file}`), file);
+	}
+	assert.equal(
+		(await p.request.get(`${host.url}compare/unknown/`)).status(),
+		404,
+	);
+});
+test("Catalog links, model tables and saved views work on nested URLs", async (t) => {
+	const p = await visit(t, true);
+	const pair = catalog.featured;
+	const bike = pair.bikes[0];
+	async function go(path) {
+		await p.waitForLoadState("networkidle");
+		await p.goto(new URL(path, host.url).href, { waitUntil: "networkidle" });
+		assert.equal(
+			await p.evaluate(() => document.documentElement.scrollWidth),
+			390,
+		);
+	}
+	await go("/compare/");
+	assert.equal(await p.locator(".card").count(), catalog.comparisons.length);
+	assert.equal(await p.locator(`.card[href="${pair.path}"]`).count(), 1);
+	await go("/bikes/");
+	assert.equal(await p.locator(".card").count(), catalog.models.length);
+	await p.locator(`.card[href="${bike.path}"]`).click();
+	await p.waitForURL(new URL(bike.path, host.url).href);
+	await p.waitForLoadState("networkidle");
+	assert.equal((await p.locator("h1").textContent()).trim(), bike.name);
+	assert.equal(await p.locator(`.card[href="${pair.path}"]`).count(), 1);
+	await p.getByRole("button", { name: "Все", exact: true }).click();
+	assert.equal(await p.locator("tbody td:visible").count(), 32);
+	assert.equal(await p.locator(".advantage").count(), 0);
+	await go(
+		`${pair.path}?view=front&view2=rear&mode=wipe&cut=64&mono=1&specs=engine`,
+	);
+	assert.equal(await p.locator(".wipe .stageRange").inputValue(), "64");
+	assert.deepEqual(
+		await p
+			.locator(".frame img")
+			.evaluateAll((nodes) => nodes.map((img) => img.dataset.index)),
+		["2", "6"],
+	);
+	assert.equal(await p.locator("#mono").getAttribute("aria-pressed"), "true");
+	assert.equal(
+		await p.locator(".tabs [aria-pressed=true] span").first().textContent(),
+		"Двигатель",
+	);
+	assert.equal(
+		await p.locator('link[rel="canonical"]').getAttribute("href"),
+		canonical,
+	);
+	assert.equal(
+		await p.locator('meta[property="og:image"]').getAttribute("content"),
+		origin + pair.card,
+	);
 });

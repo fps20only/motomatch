@@ -1,0 +1,140 @@
+.catalog {
+	padding-block: 32px 38px;
+}
+.catalog-nav {
+	display: flex;
+	gap: 24px;
+	color: var(--muted);
+	font-weight: 620;
+}
+.catalog-nav [aria-current],
+.catalog a:hover {
+	color: var(--blue);
+}
+.catalog-nav [aria-current] {
+	box-shadow: inset 0 -2px;
+	padding-bottom: 5px;
+}
+.catalog h1 {
+	display: block;
+	text-align: left;
+	font:
+		750 clamp(28px, 4vw, 48px) / 1.13 Inter,
+		sans-serif;
+	letter-spacing: -0.05em;
+	margin: 28px 0;
+}
+
+.catalog .cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+	gap: 20px;
+	margin-block: 22px 40px;
+}
+.catalog .card {
+	display: block;
+	border-radius: 20px;
+	background: linear-gradient(#f6f7f9, #e8ebef);
+	padding: clamp(16px, 2.4vw, 36px);
+
+	border: 1px solid var(--line);
+}
+.catalog .card:hover {
+	border-color: var(--blue);
+}
+.catalog .bikeName {
+	font: var(--display);
+	font-size: clamp(18px, 3vw, 32px);
+	letter-spacing: -0.025em;
+}
+.catalog h1 .bikeName {
+	font: var(--display);
+}
+.catalog .lineup {
+	display: flex;
+	align-items: center;
+	text-align: center;
+	justify-content: center;
+	gap: 8px;
+}
+.catalog .lineup > span {
+	min-width: 0;
+	flex: 1;
+}
+.catalog .lineup b {
+	color: var(--muted);
+	font: var(--display);
+	font-size: 20px;
+}
+.catalog .lineup small {
+	display: block;
+	color: var(--muted);
+	margin-top: 8px;
+}
+
+.catalog .card-photo {
+	display: block;
+	position: relative;
+	container-type: size;
+	aspect-ratio: 1.75;
+	overflow: hidden;
+	margin-block: 14px;
+}
+.catalog .card-photo img {
+	position: absolute;
+	width: var(--photo-width);
+	height: auto;
+	top: 93.4%;
+	left: 50%;
+	transform: var(--photo-anchor);
+	mix-blend-mode: multiply;
+}
+.catalog .profile img {
+	display: block;
+	width: 100%;
+	height: auto;
+	mix-blend-mode: multiply;
+}
+.catalog .profile {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	align-items: center;
+	gap: 24px;
+	background: #f4f5f7;
+	border-radius: 18px;
+	padding: 0 5%;
+	margin: 24px 0;
+}
+.catalog .profile p {
+	font-size: clamp(14px, 1.7vw, 22px);
+	font-weight: 600;
+	white-space: pre-wrap;
+}
+.catalog .profile a {
+	color: var(--blue);
+}
+.catalog #specs {
+	padding-top: 12px;
+}
+.catalog #sources {
+	padding-block: 32px;
+}
+@media (max-width: 680px) {
+	.catalog .profile {
+		grid-template-columns: 1fr;
+		padding-block: 0 24px;
+		gap: 0;
+	}
+	.catalog .lineup {
+		gap: 4px;
+	}
+	.catalog .profile p {
+		margin: 0 0 10px;
+	}
+	.catalog .lineup b {
+		font-size: 14px;
+	}
+	.catalog .lineup .bikeName {
+		font-size: clamp(14px, 4.4vw, 22px);
+	}
+}

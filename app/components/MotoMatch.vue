@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import type { GalleryImages } from "../../shared/site";
+import type { Comparison, GalleryImages } from "../../shared/site";
 import BikeGallery from "./BikeGallery.vue";
+import BikeSources from "./BikeSources.vue";
 import ComparisonRequest from "./ComparisonRequest.vue";
 import GalleryIcons from "./GalleryIcons.vue";
 import MotoMatchLogo from "./MotoMatchLogo.vue";
 import SpecsTable from "./SpecsTable.vue";
 
-defineProps<{ images: GalleryImages }>();
+const { comparison, images, offline } = defineProps<{
+	comparison: Comparison;
+	images: GalleryImages;
+	offline?: boolean;
+}>();
+const { bikes, topics } = comparison;
 const mounted = ref(false);
 onMounted(() => {
 	mounted.value = true;
@@ -16,109 +22,56 @@ onMounted(() => {
 
 <template>
 	<div :class="{ static: !mounted }">
-		<GalleryIcons />
+		<GalleryIcons :bikes="bikes" />
 		<header>
 			<div class="wrap head">
 				<MotoMatchLogo />
 			</div>
 		</header>
 		<main>
-			<BikeGallery :images="images" />
+			<BikeGallery :bikes="bikes" :images="images" />
 			<section class="wrap" id="specs">
-				<SpecsTable />
-				<article class="summary" aria-labelledby="differences">
-					<h2 id="differences">Чем отличаются VOGE R800 и CFMOTO 675NK?</h2>
+				<SpecsTable :bikes="bikes" />
+				<article
+					v-if="topics.length"
+					class="summary"
+					aria-labelledby="differences"
+				>
+					<h2 id="differences">
+						Чем отличаются {{ bikes[0].name }} и {{ bikes[1].name }}?
+					</h2>
 					<div class="topics">
-						<div>
-							<h3>Двигатель и обороты</h3>
-							<p>
-								Оба мотоцикла развивают 70&nbsp;кВт. Двухцилиндровый VOGE R800
-								выходит на пик мощности при 9&nbsp;000&nbsp;об/мин,
-								трёхцилиндровый CFMOTO 675NK — при 11&nbsp;000&nbsp;об/мин.
-							</p>
-							<p>
-								У R800 максимальный крутящий момент на 11&nbsp;Н·м больше и
-								достигается на 1&nbsp;750&nbsp;об/мин раньше. Чтобы сравнить
-								тягу на низких оборотах, нужны графики момента обоих двигателей.
-							</p>
-						</div>
-						<div>
-							<h3>Посадка и габариты</h3>
-							<p>
-								Высота седла одинаковая — 810&nbsp;мм. В снаряжённом состоянии
-								R800 весит 188&nbsp;кг, а 675NK — 189&nbsp;кг.
-							</p>
-							<p>
-								Если в гараже мало места, сравните габариты. CFMOTO короче на
-								90&nbsp;мм, а VOGE у́же на 69&nbsp;мм. Дорожный просвет у 675NK
-								на 5&nbsp;мм больше — 145&nbsp;мм против 140&nbsp;мм.
-							</p>
-						</div>
-						<div>
-							<h3>Бак и оснащение</h3>
-							<p>
-								В бак VOGE входит 16,5&nbsp;л, в бак CFMOTO — 15&nbsp;л. Чтобы
-								узнать, какой мотоцикл проедет дальше на одной заправке, нужно
-								также сравнить расход топлива в одинаковых условиях.
-							</p>
-							<p>
-								У R800 экран диагональю 7 дюймов, у 675NK — 5 дюймов. Для обеих
-								моделей заявлены ABS, контроль тяги и рулевой демпфер.
+						<div v-for="topic in topics" :key="topic.title">
+							<h3>{{ topic.title }}</h3>
+							<p v-for="paragraph in topic.paragraphs" :key="paragraph">
+								{{ paragraph }}
 							</p>
 						</div>
 					</div>
 				</article>
+				<div v-if="!offline" class="references related">
+					<a href="/compare/">Все сравнения →</a>
+					<a
+						v-for="bike in bikes"
+						:key="bike.id"
+						:href="bike.path"
+						class="bikeName"
+						:style="{ '--accent': bike.accent }"
+						>{{
+							bike.name
+						}}</a
+					>
+				</div>
 			</section>
 			<section class="wrap" id="sources">
 				<h2>Источники</h2>
-				<div class="references">
-					<a
-						href="https://www.vogeglobal.com/r800"
-						target="_blank"
-						rel="noopener"
-						>VOGE R800 · Глобальная версия
-						<svg aria-hidden="true"><use href="#ext" /></svg></a
-					>
-					<a
-						href="https://cfmoto-moto.ru/product/cfmoto-675nk-abs/"
-						target="_blank"
-						rel="noopener"
-						>CFMOTO 675NK · Россия
-						<svg aria-hidden="true"><use href="#ext" /></svg></a
-					>
-				</div>
+				<BikeSources :bikes="bikes" />
 				<p>
-					Фотографии 675NK в цвете Tundra Grey взяты из
-					<a href="https://cfmotoitaly.it/675nk/" target="_blank" rel="noopener"
-						>каталога CFMOTO Italia</a
-					>. Характеристики приведены для российской версии 675NK и глобальной
-					версии R800. В профиль масштаб задан по колёсной базе, в ракурсах ¾ —
-					по высоте ближнего колеса. В ракурсах ¾ мотоциклы совмещены по
-					внешнему краю ближней шины. Спереди и сзади высота от земли до верхней
-					точки зеркал пропорциональна высоте из таблицы. Из-за разной
-					перспективы снимков одинаковые по размеру шины могут выглядеть
-					по-разному.
-				</p>
-				<p>
-					В обоих каталогах указано 70 кВт. Марки по-разному округляют мощность
-					в лошадиных силах. Для обеих моделей приведена снаряжённая масса. У
-					CFMOTO это 189 кг по
-					<a
-						href="https://cfmoto-moto.ru/wp-content/uploads/2025/02/cf675nk_2025_na-sajt.pdf#page=11"
-						target="_blank"
-						rel="noopener"
-						>руководству владельца, с. 11</a
-					>. В карточке 675NK указана сухая масса 173 кг.
-				</p>
-				<p>
-					Размер дисплея R800 и данные о вилке приведены по
-					<a
-						href="https://www.vogeglobal.com/voge-r800-mech-inspired-design"
-						target="_blank"
-						rel="noopener"
-						>обзору VOGE</a
-					>. Для максимальной скорости взято значение из таблицы R800 (200
-					км/ч). В обзоре VOGE указано 210 км/ч.
+					В профиль масштаб задан по колёсной базе, в ракурсах ¾ — по высоте
+					ближнего колеса. В ракурсах ¾ мотоциклы совмещены по внешнему краю
+					ближней шины. Спереди и сзади высота от земли до верхней точки зеркал
+					пропорциональна высоте из таблицы. Из-за разной перспективы снимков
+					одинаковые по размеру шины могут выглядеть по-разному.
 				</p>
 				<p>
 					Оснащение зависит от рынка и года выпуска. «Не указано» означает, что

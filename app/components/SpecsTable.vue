@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { bikes } from "../../shared/site";
-import { comparisons } from "../utils/table";
+import type { Bike } from "../../shared/site";
+import { buildTable } from "../utils/table";
 import { useUrlState } from "../utils/useUrlState";
 
+const { bikes } = defineProps<{ bikes: [Bike] | [Bike, Bike] }>();
+const comparisons = buildTable(bikes);
 function rowsFor(id: number | null) {
 	return id === null
 		? comparisons
@@ -101,7 +103,7 @@ useUrlState(
 		</thead>
 		<tbody v-for="group in tableGroups" :key="group.id">
 			<tr v-if="group.label">
-				<th scope="rowgroup" colspan="3" class="spec-heading">
+				<th scope="rowgroup" :colspan="bikes.length + 1" class="spec-heading">
 					{{ group.label }}
 				</th>
 			</tr>

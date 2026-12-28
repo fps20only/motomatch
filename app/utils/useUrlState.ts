@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, watch } from "vue";
+import { inject, onMounted, onUnmounted, watch } from "vue";
 
 type Params = Record<string, string | number | undefined>;
 
@@ -8,11 +8,12 @@ export function useUrlState(
 	restore: (params: URLSearchParams) => void,
 	snapshot: () => Params | null,
 ) {
+	const initial = inject<(() => string) | null>("initialSearch", null)?.();
 	function read() {
 		restore(new URLSearchParams(window.location.search));
 	}
 	onMounted(() => {
-		read();
+		restore(new URLSearchParams(initial ?? window.location.search));
 		window.addEventListener("popstate", read);
 	});
 	onUnmounted(() => window.removeEventListener("popstate", read));

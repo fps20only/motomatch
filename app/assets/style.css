@@ -229,16 +229,14 @@ header {
 	display: flex;
 	gap: 8px;
 }
-.mono
-	:where(
-		.cell[data-id="0"] .frame,
-		.thumb img[data-b="0"],
-		.thumb img[data-b="0"] + .cover
-	) {
+.mono :where([data-filter="pearl"], .thumb img[data-filter="pearl"] + .cover) {
 	filter: url("#pearl");
 }
-.mono :where(.cell[data-id="1"] .frame, .thumb img[data-b="1"]) {
+.mono :where([data-filter="graphite"]) {
 	filter: url("#graphite");
+}
+.mono :where([data-filter="neutral"]) {
+	filter: grayscale(1);
 }
 .cover,
 .trim {
@@ -416,15 +414,11 @@ h1 {
 	container-type: size;
 }
 :where(.static) .frame img {
-	width: min(103.57cqw, 176.76cqh);
+	width: var(--photo-width);
 	height: auto;
 	left: 50%;
 	top: 93.4%;
-	transform: translate(-48.35%, -79.375%);
-}
-:where(.static .cell[data-id="1"]) .frame img {
-	width: min(132.6cqw, 226.3cqh);
-	transform: translate(-49.95%, -79.56%);
+	transform: var(--photo-anchor);
 }
 .static :is(.tools, .tabs, .under, .shade) {
 	visibility: hidden;

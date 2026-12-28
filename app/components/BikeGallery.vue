@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { bikes, type GalleryImages } from "../../shared/site";
-import { at } from "../utils/at";
+import { at } from "../../shared/at";
+import type { GalleryImages, Pair } from "../../shared/site";
 import { useGallery } from "../utils/useGallery";
 
-const props = defineProps<{ images: GalleryImages }>();
+const props = defineProps<{ bikes: Pair; images: GalleryImages }>();
+const { bikes } = props;
+const sameBrand = bikes[0].brand === bikes[1].brand;
+const firstLabel = sameBrand ? bikes[0].name : bikes[0].brand;
+const secondLabel = sameBrand ? bikes[1].name : bikes[1].brand;
 const {
+	staticFrames,
 	state,
 	mono,
 	mounted,
@@ -24,7 +29,7 @@ const {
 	pointerDown,
 	pointerMove,
 	stopDrag,
-} = useGallery(props.images.photos);
+} = useGallery(bikes, props.images.photos);
 const titles = names.map(
 	(name) => name.charAt(0).toUpperCase() + name.slice(1),
 );
@@ -177,12 +182,16 @@ const viewTitle = computed(() =>
 									: 1,
 						}"
 					>
-						<div class="frame">
-							<div v-if="b === 0" class="shade"></div>
+						<div
+							class="frame"
+							:data-filter="bike.gallery.filter"
+							:style="staticFrames[b]"
+						>
+							<div v-if="bike.gallery.shadow" class="shade"></div>
 							<img
 								draggable="false"
-								width="2560"
-								:height="b ? 1707 : 2048"
+								:width="bike.gallery.width"
+								:height="bike.gallery.height"
 								fetchpriority="high"
 								:src="at(at(images.photos, b), at(state.angles, b))"
 								:alt="`${bike.name}, вид ${names[at(state.angles, b)]}`"
@@ -207,13 +216,13 @@ const viewTitle = computed(() =>
 						"
 						:aria-valuetext="
 							state.mode === 'wipe'
-								? `${bikes[0].brand} ${state.cut}%, ${bikes[1].brand} ${100 - state.cut}%`
-								: `${bikes[0].brand} ${100 - comparisonValue}%, ${bikes[1].brand} ${comparisonValue}%`
+								? `${firstLabel} ${state.cut}%, ${secondLabel} ${100 - state.cut}%`
+								: `${firstLabel} ${100 - comparisonValue}%, ${secondLabel} ${comparisonValue}%`
 						"
 						:aria-label="
 							state.mode === 'wipe'
 								? 'Положение шторки'
-								: `Видимость ${bikes[1].brand}`
+								: `Видимость ${secondLabel}`
 						"
 					>
 				</div>
@@ -282,6 +291,7 @@ const viewTitle = computed(() =>
 									draggable="false"
 									alt=""
 									:data-b="b"
+									:data-filter="at(bikes, b).gallery.filter"
 									:data-a="a"
 									decoding="async"
 									fetchpriority="low"
