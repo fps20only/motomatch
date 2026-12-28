@@ -2,13 +2,14 @@
 import { computed, onMounted, ref } from "vue";
 import { comparisons } from "../utils/table";
 
+function rowsFor(id: number | null) {
+	return id === null
+		? comparisons
+		: comparisons.filter((item) => item.groups.includes(id));
+}
 const overview = [
-	{
-		id: 0,
-		label: "Основные",
-		count: comparisons.filter((item) => item.groups.includes(0)).length,
-	},
-	{ id: null, label: "Все", count: comparisons.length },
+	{ id: 0, label: "Основные" },
+	{ id: null, label: "Все" },
 ];
 const sections = [
 	{ id: 1, label: "Двигатель" },
@@ -16,6 +17,16 @@ const sections = [
 	{ id: 3, label: "Шасси" },
 	{ id: 4, label: "Оснащение" },
 ];
+const filters = [
+	{ name: "overview", label: "Обзор характеристик", items: overview },
+	{ name: "sections", label: "По разделам", items: sections },
+].map((group) => ({
+	...group,
+	items: group.items.map((item) => ({
+		...item,
+		count: rowsFor(item.id).length,
+	})),
+}));
 
 // Keep the full table readable before hydration and without JavaScript.
 const category = ref<number | null>(null);
@@ -34,7 +45,7 @@ const tableGroups = computed(() => {
 		{
 			id: selected,
 			label: "",
-			rows: comparisons.filter((item) => item.groups.includes(selected)),
+			rows: rowsFor(selected),
 		},
 	];
 });
@@ -46,31 +57,29 @@ onMounted(() => {
 <template>
 	<h2>Характеристики</h2>
 	<div class="tabs">
-		<fieldset class="overview" aria-label="Обзор характеристик">
-			<button
-				v-for="{ id, label, count } in overview"
-				:key="label"
-				type="button"
-				:aria-description="`Количество параметров — ${count}`"
-				:aria-pressed="category === id"
-				@click="category = id"
+		<template v-for="group in filters" :key="group.name">
+			<span
+				v-if="group.name === 'sections'"
+				class="section-label"
+				aria-hidden="true"
+				>{{
+					group.label
+				}}</span
 			>
-				{{ label
-				}}<span class="spec-count" aria-hidden="true">{{ count }}</span>
-			</button>
-		</fieldset>
-		<fieldset class="sections" aria-label="По разделам">
-			<span class="section-label" aria-hidden="true">По разделам</span>
-			<button
-				v-for="{ id, label } in sections"
-				:key="id"
-				type="button"
-				:aria-pressed="category === id"
-				@click="category = id"
-			>
-				{{ label }}
-			</button>
-		</fieldset>
+			<fieldset :class="group.name" :aria-label="group.label">
+				<button
+					v-for="{ id, label, count } in group.items"
+					:key="label"
+					type="button"
+					:aria-description="`Количество параметров — ${count}`"
+					:aria-pressed="category === id"
+					@click="category = id"
+				>
+					<span>{{ label }}</span>
+					<span class="spec-count" aria-hidden="true">{{ count }}</span>
+				</button>
+			</fieldset>
+		</template>
 	</div>
 	<table>
 		<thead>

@@ -123,11 +123,12 @@ test("Six specification tabs include matching values and comparable weights", as
 		"32",
 	]);
 	assert.deepEqual(
-		await sections.getByRole("button").allInnerTexts(),
+		await sections.locator("button span:first-child").allInnerTexts(),
 		groups.slice(2).map(([name]) => name),
 	);
 	for (const [name, count, label] of groups) {
 		const tab = p.getByRole("button", { name, exact: true });
+		assert.equal(await tab.locator(".spec-count").innerText(), String(count));
 		await tab.click();
 		assert.equal(await tab.getAttribute("aria-pressed"), "true");
 		assert.equal(await p.locator('.tabs [aria-pressed="true"]').count(), 1);
@@ -191,10 +192,30 @@ test("All specifications appear once under their section headings", async (t) =>
 });
 test("Overview and section controls fit without horizontal scrolling", async (t) => {
 	const p = await visit(t, 390);
-	for (const width of [320, 375, 390, 680, 760, 761, 880, 881, 1051, 1280]) {
+	for (const width of [
+		320, 375, 390, 480, 481, 680, 760, 761, 880, 881, 960, 961, 1051, 1280,
+	]) {
 		await p.setViewportSize({ width, height: 820 });
 		const tabs = p.locator(".tabs");
 		assert.ok(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth));
+		assert.ok(
+			await tabs.locator("fieldset").evaluateAll((groups) =>
+				groups.every((group) => {
+					const bounds = group.getBoundingClientRect();
+					return (
+						getComputedStyle(group).borderTopWidth === "1px" &&
+						Array.from(group.querySelectorAll("button")).every((button) => {
+							const rect = button.getBoundingClientRect();
+							return (
+								rect.left >= bounds.left &&
+								rect.right <= bounds.right &&
+								button.scrollWidth <= button.clientWidth
+							);
+						})
+					);
+				}),
+			),
+		);
 		const [overview, sections] = await tabs
 			.locator("fieldset")
 			.evaluateAll((nodes) => nodes.map((el) => el.getBoundingClientRect()));

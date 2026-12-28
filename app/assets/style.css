@@ -735,12 +735,9 @@ h2 {
 	gap: 22px;
 	margin: 22px 0;
 }
-.overview,
-.sections {
+.tabs fieldset {
 	display: flex;
 	align-items: center;
-}
-.overview {
 	border: 1px solid var(--line);
 	padding: 3px;
 	border-radius: 32px;
@@ -759,13 +756,10 @@ h2 {
 	background: #ffffff29;
 	color: white;
 }
-.sections {
-	gap: 8px;
-}
 .section-label {
 	padding-left: 22px;
 	border-left: 1px solid var(--line);
-	margin-right: 6px;
+	margin-right: -10px;
 	line-height: 26px;
 	color: var(--muted);
 	font-size: 13px;
@@ -780,10 +774,6 @@ h2 {
 	min-height: 38px;
 	padding: 0 16px;
 	border-radius: 32px;
-}
-.sections button {
-	font-weight: 550;
-	background: #f3f5f7;
 }
 .tabs button[aria-pressed="true"] {
 	color: white;
@@ -1102,16 +1092,18 @@ body.focus {
 	.reading small {
 		order: 0;
 	}
+}
+@media (max-width: 960px) {
 	.tabs {
 		gap: 14px;
 	}
 	.section-label {
 		padding-left: 14px;
-		margin-right: 2px;
+		margin-right: -6px;
 	}
 	.tabs button {
 		font-size: 13px;
-		padding-inline: 10px;
+		padding-inline: clamp(6px, 5vw - 32px, 10px);
 		gap: 5px;
 	}
 }
@@ -1122,20 +1114,22 @@ body.focus {
 		margin: 16px 0;
 		gap: 10px;
 	}
-	.overview button {
-		flex: 1;
-	}
-	.sections {
-		display: grid;
-		grid-template-columns: auto auto auto auto;
-		gap: 6px;
-	}
 	.section-label {
 		display: none;
 	}
-	.sections button {
-		padding-inline: 5px;
-		font-size: clamp(11px, 3.2vw, 13px);
+	.tabs button {
+		flex: 1 0 auto;
+	}
+	.overview button {
+		flex-basis: 0;
+	}
+}
+@media (max-width: 480px) {
+	.tabs .sections {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		border-radius: 23px;
+		gap: 2px 0;
 	}
 }
 @media (max-width: 800px) {
