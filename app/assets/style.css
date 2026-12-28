@@ -476,7 +476,7 @@ h1 {
 	width: min(132.6cqw, 226.3cqh);
 	transform: translate(-49.95%, -79.56%);
 }
-.static :is(.tools, .tabs, .specHead .toggle, .under, .shade) {
+.static :is(.tools, .tabs, .under, .shade) {
 	visibility: hidden;
 }
 :where(.static) #rails {
@@ -722,11 +722,6 @@ h1 {
 	border-top: 1px solid var(--line);
 	padding: 34px 0 44px;
 }
-.specHead {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-}
 h2 {
 	font-size: clamp(28px, 2.5vw, 38px);
 	letter-spacing: -0.051em;
@@ -741,17 +736,10 @@ h2 {
 	overflow-x: auto;
 	scrollbar-width: thin;
 }
-.specHead .toggle[hidden] {
-	display: none;
-}
-.tabs svg,
 .advantage svg {
 	width: 16px;
 	height: 16px;
 	stroke-width: 2.3;
-}
-.tabs :where(button[aria-pressed="false"]) svg {
-	color: #087444;
 }
 .tabs button {
 	font-weight: 550;

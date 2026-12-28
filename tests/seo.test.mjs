@@ -59,6 +59,8 @@ test("Initial HTML is readable without scripts and names the canonical host", as
 	assert.equal(await p.locator("h1").count(), 1);
 	assert.match(await p.locator("h1").textContent(), /VOGE R800.*CFMOTO 675NK/);
 	assert.equal(await p.locator("tbody tr:visible").count(), 32);
+	assert.equal(await p.locator("#specs input").count(), 0);
+	assert.equal(await p.getByText(/Только отличия|Преимущества/).count(), 0);
 	assert.equal(
 		await p
 			.locator(".frame img")

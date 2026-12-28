@@ -76,8 +76,6 @@ export const comparisons = rows
 		}) => ({
 			label,
 			groups,
-			equal: a === b,
-			advantage,
 			cells: [a, b].map((value, index) => ({
 				value,
 				note: index === 0 ? noteA : noteB,

@@ -97,7 +97,7 @@ test("Wipe position, zoom, panning, overlay, reset and expanded view", async (t)
 		"Рядом",
 	);
 });
-test("Comparison table uses matching mass, filters identical values in all groups", async (t) => {
+test("Six specification tabs include matching values and comparable weights", async (t) => {
 	const p = await visit(t);
 	const rows = p.locator("tbody tr:visible");
 	const weight = rows.filter({ hasText: "Снаряжённая масса" });
@@ -105,17 +105,34 @@ test("Comparison table uses matching mass, filters identical values in all group
 		"188 кг",
 		"189 кг",
 	]);
-	await p.locator(".specHead label").click();
-	for (const tab of await p.locator(".tabs button").all()) {
+	assert.equal(await p.locator("#specs input").count(), 0);
+	assert.equal(await p.getByText("Только отличия").count(), 0);
+	const groups = [
+		["Основные", 9, "Высота седла"],
+		["Двигатель", 11, "Охлаждение"],
+		["Габариты", 8, "Высота седла"],
+		["Шасси", 7, "Передняя шина"],
+		["Оснащение", 10, "Контроль тяги"],
+		["Все", 32, "Мощность"],
+	];
+	assert.deepEqual(
+		await p.locator(".tabs button").allInnerTexts(),
+		groups.map(([name]) => name),
+	);
+	for (const [name, count, label] of groups) {
+		const tab = p.getByRole("button", { name, exact: true });
 		await tab.click();
-		assert.ok((await rows.count()) > 0);
-		for (const row of await rows.all()) {
-			const [a, b] = await row.locator(".value").allTextContents();
-			assert.notEqual(a, b);
-		}
+		assert.equal(await tab.getAttribute("aria-pressed"), "true");
+		assert.equal(await rows.count(), count);
+		const values = await rows
+			.filter({ has: p.getByText(label, { exact: true }) })
+			.locator(".value")
+			.allTextContents();
+		assert.equal(values.length, 2);
+		assert.equal(values[0], values[1]);
 	}
 	await p.locator(".tabs button").first().click();
-	assert.equal(await rows.filter({ hasText: "Высота седла" }).count(), 0);
+	assert.equal(await rows.count(), 9);
 });
 test("Advantages show the correct model and margin, without ranking ties or missing data", async (t) => {
 	const p = await visit(t, 390);
@@ -136,9 +153,8 @@ test("Advantages show the correct model and margin, without ranking ties or miss
 			0,
 		);
 	}
-	await p.getByRole("button", { name: "Преимущества" }).click();
-	assert.equal(await p.locator("tbody tr:visible").count(), 5);
-	assert.equal(await p.locator("#diff").isVisible(), false);
+	await p.getByRole("button", { name: "Все", exact: true }).click();
+	assert.equal(await wins.count(), 5);
 	for (const [name, side, gap] of [
 		["Крутящий момент", "v", "+11 Н·м"],
 		["Топливный бак", "v", "+1,5 л"],
@@ -166,7 +182,6 @@ test("Advantages show the correct model and margin, without ranking ties or miss
 	}
 	await p.getByRole("button", { name: "Оснащение" }).click();
 	assert.equal(await wins.count(), 1);
-	assert.equal(await p.locator("#diff").isVisible(), true);
 });
 test("Header keeps navigation without sharing controls on desktop and mobile", async (t) => {
 	const p = await visit(t);
