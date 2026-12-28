@@ -889,7 +889,7 @@ td small {
 }
 #sources {
 	color: var(--muted);
-	padding-bottom: 64px;
+	padding-bottom: 16px;
 }
 #sources h2 {
 	color: var(--ink);
@@ -920,9 +920,7 @@ p {
 	justify-content: space-between;
 	flex-wrap: wrap;
 	gap: 4px 16px;
-	margin-top: 24px;
-	padding-top: 12px;
-	border-top: 1px solid var(--line);
+	margin-top: 8px;
 	font-size: 14px;
 	font-weight: 600;
 }

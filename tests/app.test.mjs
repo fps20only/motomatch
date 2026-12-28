@@ -302,24 +302,12 @@ test("Comparison requests open an email draft or a direct Telegram contact", asy
 	assert.equal(mailto.pathname, "vlad.fps20@gmail.com");
 	assert.match(mailto.searchParams.get("subject"), /MotoMatch/);
 	assert.match(mailto.searchParams.get("body"), /1\.\s+2\./);
-	assert.doesNotMatch(mailto.searchParams.get("body"), /\r\n\r\n/);
 	const telegram = request.getByRole("link", { name: "Telegram @fps20only" });
 	assert.equal(await telegram.getAttribute("href"), "https://t.me/fps20only");
 	assert.equal(await telegram.getAttribute("rel"), "noopener");
-	for (const width of [320, 390, 581, 768, 961, 1001, 1051, 1120, 1280]) {
+	for (const width of [320, 390, 581, 768, 961, 1280]) {
 		await p.setViewportSize({ width, height: 820 });
 		await request.scrollIntoViewIfNeeded();
-		if (width >= 581) {
-			assert.ok(
-				await request
-					.locator("p")
-					.evaluate(
-						(el) =>
-							el.offsetHeight <=
-							Math.ceil(Number.parseFloat(getComputedStyle(el).lineHeight)),
-					),
-			);
-		}
 		const box = await request.boundingBox();
 		const mail = await email.boundingBox();
 		const chat = await telegram.boundingBox();
@@ -342,8 +330,16 @@ test("Offline footer keeps both links accessible on narrow and wide screens", as
 	for (const width of [320, 390, 1440]) {
 		await p.setViewportSize({ width, height: 820 });
 		await repo.scrollIntoViewIfNeeded();
+		const request = await p.locator(".request").boundingBox();
+		const footer = p.locator(".project-links");
+		assert.equal(
+			await footer.evaluate((el) => getComputedStyle(el).borderTopWidth),
+			"0px",
+		);
 		const left = await back.boundingBox();
 		const right = await repo.boundingBox();
+		const gap = left.y - request.y - request.height;
+		assert.ok(gap >= 0 && gap <= 12);
 		assert.ok(left.x >= 0 && left.x + left.width < right.x);
 		assert.ok(right.x + right.width <= width && right.height >= 44);
 	}

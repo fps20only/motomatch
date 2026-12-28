@@ -5,7 +5,7 @@ const subject = encodeURIComponent(
 	"MotoMatch — запрос на сравнение мотоциклов",
 );
 const message = encodeURIComponent(
-	"Привет! Хочу сравнить два мотоцикла.\r\n1. \r\n2. ",
+	"Привет! Хочу сравнить два мотоцикла.\r\n\r\n1. \r\n2. ",
 );
 const mailto = `mailto:${email}?subject=${subject}&body=${message}`;
 </script>
@@ -20,7 +20,10 @@ const mailto = `mailto:${email}?subject=${subject}&body=${message}`;
 			</svg>
 			<div>
 				<h2 id="request-title">Какие мотоциклы сравнить дальше?</h2>
-				<p>За чашку кофе сравню две модели. Укажите годы выпуска.</p>
+				<p>
+					За чашку кофе сделаю такое же сравнение. Пришлите названия двух
+					моделей и годы выпуска.
+				</p>
 			</div>
 		</div>
 		<div class="contacts">
@@ -74,7 +77,7 @@ h2 {
 	text-wrap: balance;
 }
 p {
-	max-width: none;
+	max-width: 58ch;
 	margin: 8px 0 0;
 	font-weight: 450;
 	text-wrap: pretty;
@@ -105,7 +108,7 @@ p {
 	background: var(--blue);
 	color: white;
 }
-@media (max-width: 1000px) {
+@media (max-width: 960px) {
 	.request {
 		flex-direction: column;
 		align-items: flex-start;
