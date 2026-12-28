@@ -13,18 +13,18 @@ const mailto = `mailto:${email}?subject=${subject}&body=${message}`;
 <template>
 	<section class="request" aria-labelledby="request-title">
 		<div class="request-copy">
-			<svg class="cup" viewBox="0 0 32 32" aria-hidden="true">
-				<path
-					d="M4 13h19v5a9 9 0 0 1-9 9h-1a9 9 0 0 1-9-9zm19 1h2a4 4 0 0 1 0 8h-3M3 29h23M9 9c2-3-3-3 0-6m5 6c2-3-3-3 0-6m5 6c2-3-3-3 0-6"
-				/>
-			</svg>
-			<div>
-				<h2 id="request-title">Какие мотоциклы сравнить дальше?</h2>
-				<p>
-					За чашку кофе сделаю такое же сравнение. Пришлите названия двух
-					моделей и годы выпуска.
-				</p>
-			</div>
+			<h2 id="request-title">
+				Какие мотоциклы сравнить дальше?
+				<svg class="cup" viewBox="0 0 32 32" aria-hidden="true">
+					<path
+						d="M4 13h19v5a9 9 0 0 1-9 9h-1a9 9 0 0 1-9-9zm19 1h2a4 4 0 0 1 0 8h-3M3 29h23M9 9c2-3-3-3 0-6m5 6c2-3-3-3 0-6m5 6c2-3-3-3 0-6"
+					/>
+				</svg>
+			</h2>
+			<p>
+				За чашку кофе сделаю такое же сравнение. Пришлите названия двух моделей
+				и годы выпуска.
+			</p>
 		</div>
 		<div class="contacts">
 			<a :href="mailto">
@@ -52,26 +52,25 @@ const mailto = `mailto:${email}?subject=${subject}&body=${message}`;
 
 <style scoped>
 .request {
+	--overhang: min(28px, var(--pad) * 0.6);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 24px;
 	margin-top: 36px;
-	padding: clamp(20px, 3vw, 36px);
+	margin-inline: calc(-1 * var(--overhang));
+	padding: clamp(20px, 3vw, 36px) var(--overhang);
 	border-radius: 20px;
 	background: #f5f6f8;
 }
-.request-copy {
-	display: flex;
-	align-items: flex-start;
-	gap: 18px;
-}
 .cup {
-	width: 32px;
-	height: 32px;
-	color: var(--ink);
+	width: 1.15em;
+	height: 1.15em;
 }
 h2 {
+	display: flex;
+	align-items: center;
+	gap: 12px;
 	font-size: clamp(21px, 2vw, 28px);
 	letter-spacing: -0.04em;
 	text-wrap: balance;
@@ -111,30 +110,20 @@ p {
 @media (max-width: 960px) {
 	.request {
 		flex-direction: column;
-		align-items: flex-start;
+		align-items: stretch;
 		gap: 18px;
 	}
-	.contacts {
-		margin-left: 50px;
+	.contacts a {
+		flex: 1;
 	}
 }
 @media (max-width: 580px) {
 	.request {
-		padding: 18px;
+		padding-block: 18px;
 		border-radius: 16px;
 	}
-	.request-copy {
-		flex-direction: column;
-		gap: 12px;
-	}
-	.cup {
-		width: 26px;
-		height: 26px;
-	}
 	.contacts {
-		margin-left: 0;
 		flex-direction: column;
-		width: 100%;
 	}
 }
 </style>

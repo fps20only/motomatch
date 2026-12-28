@@ -305,13 +305,18 @@ test("Comparison requests open an email draft or a direct Telegram contact", asy
 	const telegram = request.getByRole("link", { name: "Telegram @fps20only" });
 	assert.equal(await telegram.getAttribute("href"), "https://t.me/fps20only");
 	assert.equal(await telegram.getAttribute("rel"), "noopener");
-	for (const width of [320, 390, 581, 768, 961, 1280]) {
+	for (const width of [320, 390, 581, 768, 961, 1280, 1920]) {
 		await p.setViewportSize({ width, height: 820 });
 		await request.scrollIntoViewIfNeeded();
 		const box = await request.boundingBox();
+		const column = await p.locator("#sources").boundingBox();
+		const title = await request.getByRole("heading").boundingBox();
 		const mail = await email.boundingBox();
 		const chat = await telegram.boundingBox();
 		assert.ok(box.x >= 0 && box.x + box.width <= width);
+		assert.ok(box.x < column.x && box.width > column.width);
+		assert.ok(Math.abs(title.x - column.x) < 1);
+		assert.ok(Math.abs(chat.x + chat.width - (column.x + column.width)) < 1);
 		assert.ok(mail.x >= box.x && chat.x + chat.width <= box.x + box.width);
 		assert.ok(mail.height >= 44 && chat.height >= 44);
 		assert.ok(mail.x + mail.width < chat.x || mail.y + mail.height < chat.y);
