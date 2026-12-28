@@ -45,6 +45,7 @@ writeFileSync(
 	`<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${readFileSync("public/icon.svg", "base64")}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${bikes.map((bike) => bike.name).join(" и ")} | MotoMatch</title>
 <style>${css}</style></head>

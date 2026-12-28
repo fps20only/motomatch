@@ -87,7 +87,23 @@ export function pageMeta({
 		htmlAttrs: { lang: "ru" },
 		link: [
 			{ rel: "canonical", href: url },
-			{ rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
+			{
+				rel: "icon",
+				type: "image/x-icon",
+				sizes: "16x16 32x32 48x48",
+				href: "/favicon.ico",
+			},
+			{
+				rel: "icon",
+				type: "image/svg+xml",
+				sizes: "any",
+				href: "/icon.svg?v=2",
+			},
+			{
+				rel: "apple-touch-icon",
+				sizes: "180x180",
+				href: "/apple-touch-icon.png",
+			},
 		],
 		script: [
 			{ type: "application/ld+json", textContent: JSON.stringify(graph) },

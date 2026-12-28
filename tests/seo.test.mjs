@@ -473,3 +473,29 @@ test("Catalog links, model tables and saved views work on nested URLs", async (t
 		origin + pair.card,
 	);
 });
+
+test("The favicon and home screen icon are linked and decodable", async (t) => {
+	const p = await visit(t, true);
+	const icons = await p
+		.locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+		.evaluateAll((links) =>
+			Promise.all(
+				links.map(async (link) => {
+					const image = new Image();
+					image.src = link.href;
+					await image.decode();
+					return [
+						link.rel,
+						new URL(link.href).pathname,
+						image.naturalWidth,
+						image.naturalHeight,
+					];
+				}),
+			),
+		);
+	assert.deepEqual(icons, [
+		["icon", "/favicon.ico", 48, 48],
+		["icon", "/icon.svg", 48, 48],
+		["apple-touch-icon", "/apple-touch-icon.png", 180, 180],
+	]);
+});

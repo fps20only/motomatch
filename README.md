@@ -48,6 +48,7 @@ npm run generate
 | `npm run preview` | Раздаёт файлы из .output/public локально по HTTP |
 | `npm run offline` | Собирает первую пару с фотографиями и шрифтами в один файл `outputs/MotoMatch.html` для открытия без сети |
 | `npm run offline -- voge-r800-vs-cfmoto-675nk` | Собирает указанную пару в `outputs/<slug>.html` без переходов в каталог |
+| `npm run icons` | Создаёт `favicon.ico` и `apple-touch-icon.png` из `public/icon.svg` через Chromium |
 | `npm run typecheck` | Проверяет типы и Vue-шаблоны |
 | `npm run check` | Выполняет все проверки и обе сборки |
 

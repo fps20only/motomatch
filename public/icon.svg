@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#245bf4"/><path transform="translate(10.55 8) skewX(-12)" fill="white" d="M0 24V0h8l4 10 4-10h8v24h-6.5V10l-4 10h-3l-4-10v14Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>MotoMatch</title>
+  <defs>
+    <clipPath id="tile">
+      <rect width="48" height="48" rx="11"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path d="M0 0H48V48H0Z" fill="#13161c"/>
+    <path d="M29.1 0H48V48H18.9Z" fill="#245bf4"/>
+  </g>
+  <path fill="#fff" transform="translate(12.19 9) skewX(-12) scale(1.25)" d="M0 24V0h8l4 10 4-10h8v24h-6.5V10l-4 10h-3l-4-10v14Z"/>
+</svg>
