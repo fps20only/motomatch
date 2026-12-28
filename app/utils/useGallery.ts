@@ -9,6 +9,7 @@ import {
 	watch,
 } from "vue";
 import { at } from "./at";
+import { dimensions } from "./dimensions";
 export function useGallery() {
 	const $ = <T extends HTMLElement = HTMLElement>(s: string) => {
 		const node = document.querySelector<T>(s);
@@ -42,9 +43,7 @@ export function useGallery() {
 	// Coordinates in the original photograph scaled to a width of 1000 units.
 	// x = midpoint between axles in profile, tread centre head-on, or the
 	// outward edge of the near tyre in three-quarter views (excluding the fender).
-	// Reference lengths are comparable within a view:
-	// axle spacing per metre in profile, height per metre head-on, projected near wheel
-	// height in three-quarter views. Only uniform scaling and translation are needed.
+	// All references are photo units per metre, measured at the near wheel in ¾.
 	type Shot = [
 		x: number,
 		ground: number,
@@ -53,6 +52,7 @@ export function useGallery() {
 		right: number,
 		reference: number,
 	];
+	const perMetre = (span: number, mm: number) => (span * 1000) / mm;
 	// Scale front and rear views from ground contact to the highest mirror.
 	function headOn(
 		heightMm: number,
@@ -62,34 +62,33 @@ export function useGallery() {
 		left: number,
 		right: number,
 	): Shot {
-		return [x, ground, top, left, right, ((ground - top) * 1000) / heightMm];
+		return [x, ground, top, left, right, perMetre(ground - top, heightMm)];
 	}
-	const vogeHeight = 1160;
-	const cfHeight = 1155;
+	const [voge, cf] = dimensions;
 	const layout: Shot[][] = [
 		[
-			[483.5, 635, 123, 90, 918, 552.5 / 1.405],
-			[160.55, 718, 71, 160, 875, 310],
-			headOn(vogeHeight, 506, 737.5, 92, 291, 728),
-			[840.63, 706, 55, 126, 841, 310],
-			[523, 636, 129, 84, 921, 555.5 / 1.405],
-			[156.64, 733, 72, 114, 836, 322],
-			headOn(vogeHeight, 505, 743, 71, 296, 705),
-			[834.77, 704.5, 76, 160, 873, 319],
+			[483.5, 635, 123, 90, 918, perMetre(552.5, voge.wheelbase)],
+			[160.55, 718, 71, 160, 875, perMetre(310, voge.front.diameter)],
+			headOn(voge.height, 506, 737.5, 92, 291, 728),
+			[840.63, 706, 55, 126, 841, perMetre(310, voge.front.diameter)],
+			[523, 636, 129, 84, 921, perMetre(555.5, voge.wheelbase)],
+			[156.64, 733, 72, 114, 836, perMetre(322, voge.rear.diameter)],
+			headOn(voge.height, 505, 743, 71, 296, 705),
+			[834.77, 704.5, 76, 160, 873, perMetre(319, voge.rear.diameter)],
 		],
 		[
-			[499.5, 530.5, 137, 191, 809, 430 / 1.4],
-			[278.52, 545.5, 121, 278, 722, 200],
-			headOn(cfHeight, 497.5, 552, 115, 351, 649),
-			[734.77, 545, 122, 265, 736, 200],
-			[500, 529, 137, 194, 805, 425 / 1.4],
-			[284.77, 540.5, 126, 284, 716, 205],
-			headOn(cfHeight, 500, 544, 122.5, 365, 635),
-			[731.25, 539.5, 127, 268, 732, 205],
+			[499.5, 530.5, 137, 191, 809, perMetre(430, cf.wheelbase)],
+			[278.52, 545.5, 121, 278, 722, perMetre(200, cf.front.diameter)],
+			headOn(cf.height, 497.5, 552, 115, 351, 649),
+			[734.77, 545, 122, 265, 736, perMetre(200, cf.front.diameter)],
+			[500, 529, 137, 194, 805, perMetre(425, cf.wheelbase)],
+			[284.77, 540.5, 126, 284, 716, perMetre(205, cf.rear.diameter)],
+			headOn(cf.height, 500, 544, 122.5, 365, 635),
+			[731.25, 539.5, 127, 268, 732, perMetre(205, cf.rear.diameter)],
 		],
 	];
 	// Centre the combined silhouettes about a shared tyre edge. Express the
-	// offset in wheel heights so both photos move by the same screen distance.
+	// offset in metres so both photos move by the same screen distance.
 	const offsets = at(layout, 0).map((_, a) => {
 		if (a % 2 === 0) return 0;
 		const shots = layout.map((views) => at(views, a));
@@ -138,6 +137,8 @@ export function useGallery() {
 
 	const state = reactive(defaults());
 	const mono = ref(false);
+	const grid = ref(true);
+	const gridSize = ref({ width: 0, height: 0, metre: 0, ground: 0 });
 	const mounted = ref(false);
 	const zoomed = ref(false);
 	const wide = ref(false);
@@ -183,13 +184,14 @@ export function useGallery() {
 		a: number,
 		w: number,
 		h: number,
-		thumb = false,
+		scale?: number,
 	) {
+		const thumb = scale === undefined;
 		const shot = at(at(layout, b), a);
 		const [, ground, , left, right, reference] = shot;
 		const mid = centre(shot, a);
-		const unit = sharedScale(a, w, h, thumb) / reference;
-		const baseline = h * (thumb ? 0.92 : 0.934);
+		const unit = (scale ?? sharedScale(a, w, h, true)) / reference;
+		const baseline = thumb ? h * 0.92 : gridSize.value.ground;
 		Object.assign(img.style, {
 			width: `${1000 * unit}px`,
 			height: `${(b === 0 ? 800 : 1707 / 2.56) * unit}px`,
@@ -227,14 +229,15 @@ export function useGallery() {
 		if (!stage) return;
 		const cells = all(".cell");
 		const photos = all<HTMLImageElement>(".frame img");
+		const width = at(cells, 0).clientWidth;
+		const height = stage.clientHeight;
+		// One physical scale, including independently selected angles.
+		const metre = Math.min(
+			...state.angles.map((a) => sharedScale(a, width, height, false)),
+		);
+		gridSize.value = { width, height, metre, ground: height * 0.934 };
 		photos.forEach((img, b) => {
-			position(
-				img,
-				b,
-				at(state.angles, b),
-				at(cells, b).clientWidth,
-				stage.clientHeight,
-			);
+			position(img, b, at(state.angles, b), width, height, metre);
 		});
 		for (const thumb of all<HTMLImageElement>(".thumb img")) {
 			const box = thumb.parentElement;
@@ -245,7 +248,6 @@ export function useGallery() {
 					Number(thumb.dataset.a),
 					box.clientWidth,
 					box.clientHeight,
-					true,
 				);
 		}
 	}
@@ -424,6 +426,8 @@ export function useGallery() {
 	return {
 		state,
 		mono,
+		grid,
+		gridSize,
 		mounted,
 		zoomed,
 		wide,

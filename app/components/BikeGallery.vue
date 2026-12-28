@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { at } from "../utils/at";
+import { dimensions } from "../utils/dimensions";
 import { useGallery } from "../utils/useGallery";
+import PhotoGrid from "./PhotoGrid.vue";
 
 defineProps<{ images: string[][] }>();
 const {
 	state,
 	mono,
+	grid,
+	gridSize,
 	mounted,
 	zoomed,
 	wide,
@@ -25,6 +29,18 @@ const {
 const titles = names.map(
 	(name) => name.charAt(0).toUpperCase() + name.slice(1),
 );
+// Nominal viewing directions, measured from the front, not camera metadata.
+const directions = [90, 45, 0, -45, -90, -135, 180, 135];
+const views = computed(() =>
+	state.angles.map((a) => {
+		const direction = at(directions, a);
+		return {
+			rotation: 180 + direction,
+			label: `${a % 2 ? "≈" : ""}${Math.abs(direction)}°`,
+			title: at(titles, a),
+		};
+	}),
+);
 const suffix = (b: number) => (state.linked ? "" : ` ${models[b]}`);
 const zoomTitle = computed(() => (zoomed.value ? "Отдалить" : "Приблизить"));
 const viewTitle = computed(() =>
@@ -33,7 +49,10 @@ const viewTitle = computed(() =>
 </script>
 <template>
 	<section id="compare" aria-label="Визуальное сравнение">
-		<div class="studio" :class="{ merged: state.mode !== 'pair', zoomed }">
+		<div
+			class="studio"
+			:class="{ merged: state.mode !== 'pair', zoomed, measuring: grid }"
+		>
 			<div class="tools wrap">
 				<label class="toggle" title="Поворачивать оба мотоцикла вместе"
 					><input id="sync" type="checkbox" v-model="state.linked"><span></span
@@ -139,6 +158,30 @@ const viewTitle = computed(() =>
 					<span class="versus">VS</span>
 					<span class="bikeName c">CFMOTO 675NK</span>
 				</h1>
+				<div v-if="grid" class="measurements">
+					<div v-for="(bike, b) in dimensions" :key="b" class="dimensions">
+						<span
+							class="orientation"
+							:title="`${at(views, b).title} · Угол от вида спереди`"
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<circle cx="12" cy="12" r="11" stroke-opacity=".35" />
+								<path
+									d="M12 19V5M7 10l5-5 5 5"
+									:transform="`rotate(${at(views, b).rotation} 12 12)`"
+								/>
+							</svg>
+							<span class="sr"
+								>{{ models[b] }}, {{ at(views, b).title }}, угол от вида спереди
+							</span>
+							{{ at(views, b).label }}
+						</span>
+						<span title="Длина × ширина × высота по каталогу">
+							<span class="sr">Длина × ширина × высота </span>
+							{{ bike.length }} × {{ bike.width }} × {{ bike.height }} мм
+						</span>
+					</div>
+				</div>
 				<div
 					id="stage"
 					ref="stage"
@@ -175,6 +218,11 @@ const viewTitle = computed(() =>
 							>
 						</div>
 					</div>
+					<PhotoGrid
+						v-if="grid && mounted"
+						:size="gridSize"
+						:pair="state.mode === 'pair'"
+					/>
 					<div class="divider" :hidden="state.mode !== 'wipe'">
 						<span class="grab"
 							><svg aria-hidden="true"><use href="#swipe" /></svg></span
@@ -192,7 +240,19 @@ const viewTitle = computed(() =>
 					>
 				</div>
 			</div>
-			<div class="under">
+			<div class="under wrap" :class="{ blending: state.mode === 'blend' }">
+				<button
+					type="button"
+					class="grid-toggle"
+					:aria-pressed="grid"
+					@click="grid = !grid"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<rect x="3" y="3" width="18" height="18" rx="2" />
+						<path d="M9 3v18M15 3v18M3 9h18M3 15h18" />
+					</svg>
+					Сетка
+				</button>
 				<div class="hint" :hidden="state.mode === 'blend'">
 					<svg aria-hidden="true">
 						<use :href="zoomed || state.mode === 'wipe' ? '#swipe' : '#turn'" />
@@ -207,6 +267,13 @@ const viewTitle = computed(() =>
 						aria-label="Видимость CFMOTO"
 					><span>675NK</span></label
 				>
+				<div
+					v-if="grid"
+					class="grid-key"
+					title="Каждая пятая линия соответствует примерно 50 см"
+				>
+					<span class="key-label">Клетка </span>≈ 10 см
+				</div>
 			</div>
 		</div>
 		<div id="rails" class="wrap">
