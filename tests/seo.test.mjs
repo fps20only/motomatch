@@ -153,9 +153,13 @@ test("All published gallery assets, table filters and mobile layout work", async
 		true,
 	);
 });
-test("Nuxt hydrates the static comparison and preserves the controls after reload", async (t) => {
+test("Nuxt restores the comparison from a copied URL and keeps the original canonical", async (t) => {
 	const p = await visit(t, true);
 	await p.setViewportSize({ width: 1280, height: 840 });
+	await p.locator(".shot").first().waitFor();
+	assert.equal(await p.locator("#color").getAttribute("aria-pressed"), "true");
+	assert.equal(await p.locator("#stage.pair img[data-index='0']").count(), 2);
+	const historyLength = await p.evaluate(() => history.length);
 	await p.locator(".shot").nth(2).click();
 	await p.locator("#mono").click();
 	await p.locator('[data-mode="wipe"]').click();
@@ -169,17 +173,77 @@ test("Nuxt hydrates the static comparison and preserves the controls after reloa
 	assert.equal(await p.locator(".frame img[data-index='2']").count(), 2);
 	await p.locator(".tools label").click();
 	await p.locator(".rail").last().locator(".shot").nth(5).click();
+	await p.locator(".stageRange").press("ArrowRight");
+	await p.getByRole("button", { name: "Двигатель", exact: true }).click();
 	assert.deepEqual(
 		await p
 			.locator(".frame img")
 			.evaluateAll((nodes) => nodes.map((img) => img.dataset.index)),
 		["2", "5"],
 	);
+	const saved = new URL(p.url());
+	assert.equal(await p.evaluate(() => history.length), historyLength);
+	assert.deepEqual(Object.fromEntries(saved.searchParams), {
+		view: "front",
+		view2: "rear-right",
+		mode: "wipe",
+		cut: "51",
+		mono: "1",
+		specs: "engine",
+	});
 	await p.reload();
+	await p.locator(".shot").first().waitFor();
+	assert.equal(await p.locator("#mono").getAttribute("aria-pressed"), "true");
+	assert.equal(await p.locator(".wipe .stageRange").inputValue(), "51");
+	assert.equal(await p.locator(".rail").count(), 2);
+	assert.deepEqual(
+		await p
+			.locator(".frame img")
+			.evaluateAll((nodes) => nodes.map((img) => img.dataset.index)),
+		["2", "5"],
+	);
+	assert.equal(
+		await p.locator(".tabs [aria-pressed=true] span").first().textContent(),
+		"Двигатель",
+	);
+	assert.equal(
+		await p.locator('link[rel="canonical"]').getAttribute("href"),
+		origin,
+	);
+	assert.equal(
+		await p.locator('meta[property="og:url"]').getAttribute("content"),
+		origin,
+	);
+	assert.equal(p.url(), saved.href);
+	await p.goto(host.url);
 	await p.locator(".shot").first().waitFor();
 	assert.equal(await p.locator("#color").getAttribute("aria-pressed"), "true");
 	assert.equal(await p.locator("#stage.pair img[data-index='0']").count(), 2);
 	assert.equal(await p.locator("tbody tr:visible").count(), 9);
+});
+test("Back and Forward restore gallery and tab across anchor navigation", async (t) => {
+	const p = await visit(t, true);
+	await p.locator(".shot").nth(2).click();
+	await p.getByRole("button", { name: "Все", exact: true }).click();
+	const first = p.url();
+	await p.locator("a.brand").click();
+	await p.waitForURL(first + "#compare");
+	await p.locator(".shot").nth(4).click();
+	await p.getByRole("button", { name: "Шасси", exact: true }).click();
+	const second = p.url();
+	await p.goBack();
+	await p.locator("#stage img[data-index='2']").first().waitFor();
+	assert.equal(p.url(), first);
+	assert.equal(await p.locator("tbody tr:has(td)").count(), 32);
+	await p.goForward();
+	await p.locator("#stage img[data-index='4']").first().waitFor();
+	assert.equal(p.url(), second);
+	assert.equal(
+		await p
+			.getByRole("button", { name: "Шасси", exact: true })
+			.getAttribute("aria-pressed"),
+		"true",
+	);
 });
 test("Sitemap and robots agree with production URLs and all original shots exist", async (t) => {
 	const p = await visit(t, true);

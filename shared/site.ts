@@ -27,7 +27,7 @@ export const bikes = [
 	}),
 ] as const;
 
-const views = [
+export const views = [
 	"left",
 	"front-left",
 	"front",

@@ -8,8 +8,21 @@ import {
 	useTemplateRef,
 	watch,
 } from "vue";
+import { views } from "../../shared/site";
 import { at } from "./at";
 import { dimensions } from "./dimensions";
+import { useUrlState } from "./useUrlState";
+
+function percentage(value: string | null) {
+	return value && /^\d{1,3}$/.test(value) && Number(value) <= 100
+		? Number(value)
+		: 50;
+}
+
+function offset(value: string | null) {
+	return value && /^-?\d{1,2}(\.\d)?$/.test(value) ? Number(value) / 100 : 0;
+}
+
 export function useGallery() {
 	const $ = <T extends HTMLElement = HTMLElement>(s: string) => {
 		const node = document.querySelector<T>(s);
@@ -160,8 +173,8 @@ export function useGallery() {
 			else state.cut = value;
 		},
 	});
-	let dx = 0,
-		dy = 0;
+	const positionOffset = reactive({ x: 0, y: 0 });
+	const dragging = ref(false);
 	function alignLayer(
 		img: HTMLImageElement,
 		b: number,
@@ -278,10 +291,10 @@ export function useGallery() {
 	function pan(x = 0, y = 0) {
 		const stage = stageRef.value;
 		if (!stage) return;
-		dx = Math.max(-0.365, Math.min(0.365, x));
-		dy = Math.max(-0.365, Math.min(0.365, y));
-		stage.style.setProperty("--dx", `${dx * 100}%`);
-		stage.style.setProperty("--dy", `${dy * 100}%`);
+		positionOffset.x = Math.max(-0.365, Math.min(0.365, x));
+		positionOffset.y = Math.max(-0.365, Math.min(0.365, y));
+		stage.style.setProperty("--dx", `${positionOffset.x * 100}%`);
+		stage.style.setProperty("--dy", `${positionOffset.y * 100}%`);
 	}
 
 	function setZoom(next: boolean) {
@@ -307,9 +320,39 @@ export function useGallery() {
 			if (linked) state.angles[1] = state.angles[0];
 		},
 	);
-	watch(
-		() => [state.mode, state.linked],
-		() => setZoom(false),
+	useUrlState(
+		(params) => {
+			cancelInteraction();
+			const mode = params.get("mode");
+			const first = Math.max(0, views.indexOf(params.get("view") ?? ""));
+			const second = views.indexOf(params.get("view2") ?? "");
+			state.mode = mode === "wipe" || mode === "blend" ? mode : "pair";
+			state.linked = second < 0;
+			state.angles = [first, state.linked ? first : second];
+			state.cut = percentage(params.get("cut"));
+			state.fade = percentage(params.get("fade"));
+			mono.value = params.get("mono") === "1";
+			zoomed.value = params.get("zoom") === "1";
+			if (zoomed.value) pan(offset(params.get("x")), offset(params.get("y")));
+			else pan();
+			if (wide.value !== (params.get("full") === "1")) focusView();
+		},
+		() => {
+			// Commit one URL per completed drag, never transient hold previews.
+			if (dragging.value) return null;
+			return {
+				mode: state.mode === "pair" ? undefined : state.mode,
+				view: state.angles[0] ? views[state.angles[0]] : undefined,
+				view2: state.linked ? undefined : views[state.angles[1]],
+				cut: state.cut === 50 ? undefined : state.cut,
+				fade: state.fade === 50 ? undefined : state.fade,
+				mono: mono.value ? 1 : undefined,
+				zoom: zoomed.value ? 1 : undefined,
+				x: Math.round(positionOffset.x * 1000) / 10 || undefined,
+				y: Math.round(positionOffset.y * 1000) / 10 || undefined,
+				full: wide.value ? 1 : undefined,
+			};
+		},
 	);
 	watch(mono, (on) => document.documentElement.classList.toggle("mono", on));
 	watch(
@@ -362,12 +405,13 @@ export function useGallery() {
 			y: e.clientY,
 			b,
 			angle: at(state.angles, b),
-			sx: dx,
-			sy: dy,
+			sx: positionOffset.x,
+			sy: positionOffset.y,
 			action,
 			fade: state.fade,
 		};
 		stage.setPointerCapture(e.pointerId);
+		dragging.value = true;
 		stage.classList.add("dragging");
 		if (state.mode === "blend") {
 			// Give a normal fade or pan time to start without flashing a single bike.
@@ -430,6 +474,7 @@ export function useGallery() {
 			heldBy.value = null;
 		}
 		gesture = null;
+		dragging.value = false;
 		stageRef.value?.classList.remove("dragging");
 	}
 	function cancelInteraction() {

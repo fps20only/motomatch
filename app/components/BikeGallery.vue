@@ -43,8 +43,12 @@ const viewTitle = computed(() =>
 		<div class="studio" :class="{ merged: state.mode !== 'pair', zoomed }">
 			<div class="tools wrap">
 				<label class="toggle" title="Поворачивать оба мотоцикла вместе"
-					><input id="sync" type="checkbox" v-model="state.linked"><span></span
-					>Синхронно</label
+					><input
+						id="sync"
+						type="checkbox"
+						v-model="state.linked"
+						@change="setZoom(false)"
+					><span></span>Синхронно</label
 				>
 				<fieldset class="modes" aria-label="Режим сравнения">
 					<button

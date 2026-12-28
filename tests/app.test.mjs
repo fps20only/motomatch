@@ -316,6 +316,62 @@ test("Dragging a blended photo along either axis changes opacity without rotatin
 	await p.locator("[data-mode=blend]").click();
 	assert.deepEqual(await opacity(), [0.5, 0.5]);
 });
+test("Offline URL commits finished gestures and restores pan, zoom and full view", async (t) => {
+	const p = await visit(t);
+	await p.goto(url + "?utm_source=chat#compare");
+	await p.locator("[data-mode=blend]").click();
+	const initial = p.url();
+	await p.keyboard.down("Space");
+	await assertBlend(p, 0);
+	assert.equal(p.url(), initial);
+	await p.keyboard.up("Space");
+	await assertBlend(p, 100);
+	assert.equal(new URL(p.url()).searchParams.get("fade"), "100");
+	await p.locator(".stageRange").press("ArrowLeft");
+	await p.locator("#full").click();
+	await p.locator("#magnify").click();
+	const box = await p.locator("#stage").boundingBox();
+	const before = p.url();
+	await p.mouse.move(box.x + 400, box.y + 200);
+	await p.mouse.down();
+	await p.mouse.move(box.x + 528, box.y + 150, { steps: 10 });
+	assert.equal(p.url(), before);
+	await p.mouse.up();
+	await p.waitForURL((address) => address.searchParams.has("x"));
+	const saved = new URL(p.url());
+	assert.equal(saved.hash, "#compare");
+	assert.equal(saved.searchParams.get("utm_source"), "chat");
+	assert.equal(saved.searchParams.get("x"), "10");
+	assert.ok(Number(saved.searchParams.get("y")) < 0);
+	await p.reload();
+	await p.locator("body.focus .studio.zoomed").waitFor();
+	await assertBlend(p, 99);
+	assert.equal(await p.locator("#specs").evaluate((e) => e.inert), true);
+	assert.match(await p.locator("#stage").getAttribute("style"), /--dx: 10%/);
+	await p.locator("#full").click();
+	await p.locator("#reset").click();
+	assert.equal(p.url(), url + "?utm_source=chat#compare");
+});
+test("Invalid URL values fall back safely and independent equal angles round-trip", async (t) => {
+	const p = await visit(t);
+	await p.goto(
+		url +
+			"?mode=bad&view=unknown&view2=9&mono=0&cut=-1&fade=NaN&specs=bad&zoom=no&full=no",
+	);
+	await p.locator(".shot").first().waitFor();
+	assert.deepEqual(await angles(p), [0, 0]);
+	assert.equal(await p.locator(".rail").count(), 1);
+	assert.equal(await p.locator("#stage.pair").count(), 1);
+	assert.equal(await p.locator("tbody tr:visible").count(), 9);
+	assert.equal(p.url(), url);
+	await p.locator(".tools label").click();
+	await p.getByRole("button", { name: "Все", exact: true }).click();
+	await p.reload();
+	await p.locator(".shot").first().waitFor();
+	assert.equal(await p.locator(".rail").count(), 2);
+	assert.deepEqual(await angles(p), [0, 0]);
+	assert.equal(await p.locator("tbody tr:has(td)").count(), 32);
+});
 test("Six specification tabs include matching values and comparable weights", async (t) => {
 	const p = await visit(t);
 	const rows = p.locator("tbody tr:has(td):visible");

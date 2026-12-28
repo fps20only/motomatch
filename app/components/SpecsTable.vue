@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { bikes } from "../../shared/site";
 import { comparisons } from "../utils/table";
+import { useUrlState } from "../utils/useUrlState";
 
 function rowsFor(id: number | null) {
 	return id === null
@@ -9,14 +10,14 @@ function rowsFor(id: number | null) {
 		: comparisons.filter((item) => item.groups.includes(id));
 }
 const overview = [
-	{ id: 0, label: "Основные" },
-	{ id: null, label: "Все" },
+	{ id: 0, label: "Основные", slug: undefined },
+	{ id: null, label: "Все", slug: "all" },
 ];
 const sections = [
-	{ id: 1, label: "Двигатель" },
-	{ id: 2, label: "Габариты" },
-	{ id: 3, label: "Шасси" },
-	{ id: 4, label: "Оснащение" },
+	{ id: 1, label: "Двигатель", slug: "engine" },
+	{ id: 2, label: "Габариты", slug: "dimensions" },
+	{ id: 3, label: "Шасси", slug: "chassis" },
+	{ id: 4, label: "Оснащение", slug: "equipment" },
 ];
 const filters = [
 	{ name: "overview", label: "Обзор характеристик", items: overview },
@@ -50,9 +51,14 @@ const tableGroups = computed(() => {
 		},
 	];
 });
-onMounted(() => {
-	category.value = 0;
-});
+const tabs = [...overview, ...sections];
+useUrlState(
+	(params) => {
+		const tab = tabs.find((item) => item.slug === params.get("specs"));
+		category.value = tab ? tab.id : 0;
+	},
+	() => ({ specs: tabs.find((item) => item.id === category.value)?.slug }),
+);
 </script>
 
 <template>
