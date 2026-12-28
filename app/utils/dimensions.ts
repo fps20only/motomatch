@@ -5,7 +5,7 @@ function tyre(width: number, aspect: number, rim: number) {
 	};
 }
 
-// Catalogue sizes in mm. Keep the table, photo calibration and captions together.
+// Catalogue sizes in mm, shared by the table and photo calibration.
 export const dimensions = [
 	{
 		length: 2110,

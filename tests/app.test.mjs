@@ -464,27 +464,16 @@ test("Monochrome is reversible at every angle and independent of zoom, split and
 	}
 });
 
-test("Grid cells track a shared 10 cm scale, ground, zoom and independent views", async (t) => {
+test("Photos share scale and ground across independent views and zoom without a grid", async (t) => {
 	const p = await visit(t);
-	const toggle = p.getByRole("button", { name: "Сетка" });
-	assert.equal(await toggle.getAttribute("aria-pressed"), "true");
-	const captions = p.locator(".dimensions");
-	assert.match(await captions.first().innerText(), /2110 × 780 × 1160 мм/);
-	assert.match(await captions.last().innerText(), /2020 × 849 × 1155 мм/);
-	async function verify(planes) {
-		assert.equal(await p.locator(".grid-plane").count(), planes);
-		const result = await p.evaluate(() => {
-			const grid = document.querySelector(".grid-plane");
-			const matrix = grid.getScreenCTM();
-			const [, major, ground] = grid.querySelectorAll("path");
-			// Adjacent major lines span five cells. Compare with landmarks on
-			// each image: wheelbase, mirror height, or rear tyre diameter.
-			const v = Array.from(
-				major.getAttribute("d").matchAll(/M([\d.]+) 0V/g),
-				(m) => Number(m[1]),
-			);
-			const metre = (v[1] - v[0]) * 2 * matrix.a;
-			const baseline = ground.getBoundingClientRect().y;
+	assert.equal(await p.getByRole("button", { name: "Сетка" }).count(), 0);
+	async function verify() {
+		assert.equal(
+			await p.locator(".photo-grid,.measurements,.grid-key").count(),
+			0,
+		);
+		const [v, c] = await p.evaluate(() => {
+			// Independent landmarks: wheelbase, mirror height or rear tyre diameter.
 			const refs = [
 				{ 0: [552.5, 1.405, 635], 2: [645.5, 1.16, 737.5] },
 				{ 0: [430, 1.4, 530.5], 2: [437, 1.155, 552], 5: [205, 0.6298, 540.5] },
@@ -494,42 +483,32 @@ test("Grid cells track a shared 10 cm scale, ground, zoom and independent views"
 				const [size, metres, floor] = refs[i][img.dataset.index];
 				const unit = photo.width / 1000;
 				return {
-					scaleError: Math.abs(metre - (size * unit) / metres),
-					floorError: Math.abs(baseline - photo.y - floor * unit),
-					metre,
+					metre: (size * unit) / metres,
+					ground: photo.y + floor * unit,
 				};
 			});
 		});
-		for (const r of result) {
-			assert.ok(r.scaleError < 0.1 && r.floorError < 0.1, JSON.stringify(r));
-		}
-		return result[0].metre;
+		assert.ok(v.metre > 0 && Math.abs(v.metre - c.metre) < 0.1);
+		assert.ok(Math.abs(v.ground - c.ground) < 0.1);
+		return v.metre;
 	}
-	await verify(2);
+	await verify();
 	await p.locator(".shot").nth(2).click();
-	await verify(2);
+	await verify();
 	await p.locator(".tools label").click();
 	await p.locator(".rail").last().locator(".shot").nth(5).click();
-	assert.match(await captions.first().innerText(), /0°/);
-	assert.match(await captions.last().innerText(), /≈135°/);
-	await verify(2);
+	await verify();
 	await p.locator("[data-mode=wipe]").click();
-	const normal = await verify(1);
+	const normal = await verify();
 	await p.locator("#magnify").click();
 	await drag(p, 0.25, 0.38);
-	assert.ok(Math.abs((await verify(1)) / normal - 1.75) < 0.01);
-	await toggle.click();
-	assert.equal(
-		await p.locator(".photo-grid,.measurements,.grid-key").count(),
-		0,
-	);
+	assert.ok(Math.abs((await verify()) / normal - 1.75) < 0.01);
 	assert.deepEqual(await angles(p), [2, 5]);
-	await toggle.click();
 	await p.locator("[data-mode=blend]").click();
-	await verify(1);
+	await verify();
 	await p.setViewportSize({ width: 390, height: 840 });
 	await p.locator("[data-mode=pair]").click();
-	await verify(2);
+	await verify();
 });
 
 test("Three-quarter views align the outer edges of the near tyres", async (t) => {

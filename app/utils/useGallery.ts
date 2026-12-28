@@ -137,8 +137,6 @@ export function useGallery() {
 
 	const state = reactive(defaults());
 	const mono = ref(false);
-	const grid = ref(true);
-	const gridSize = ref({ width: 0, height: 0, metre: 0, ground: 0 });
 	const mounted = ref(false);
 	const zoomed = ref(false);
 	const wide = ref(false);
@@ -191,7 +189,7 @@ export function useGallery() {
 		const [, ground, , left, right, reference] = shot;
 		const mid = centre(shot, a);
 		const unit = (scale ?? sharedScale(a, w, h, true)) / reference;
-		const baseline = thumb ? h * 0.92 : gridSize.value.ground;
+		const baseline = h * (thumb ? 0.92 : 0.934);
 		Object.assign(img.style, {
 			width: `${1000 * unit}px`,
 			height: `${(b === 0 ? 800 : 1707 / 2.56) * unit}px`,
@@ -235,7 +233,6 @@ export function useGallery() {
 		const metre = Math.min(
 			...state.angles.map((a) => sharedScale(a, width, height, false)),
 		);
-		gridSize.value = { width, height, metre, ground: height * 0.934 };
 		photos.forEach((img, b) => {
 			position(img, b, at(state.angles, b), width, height, metre);
 		});
@@ -426,8 +423,6 @@ export function useGallery() {
 	return {
 		state,
 		mono,
-		grid,
-		gridSize,
 		mounted,
 		zoomed,
 		wide,
