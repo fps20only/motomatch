@@ -91,6 +91,7 @@ Biome проверяет форматирование и код, Nuxt прове
 | [shared/bikes](shared/bikes), [shared/catalog.ts](shared/catalog.ts) | Данные и маски отдельных моделей, список пар |
 | [shared/geometry.ts](shared/geometry.ts) | Геометрия снимков в каталоге и галерее |
 | [public/images](public/images) | Фотографии и миниатюры моделей, карточки пар |
+| [assets/naked](assets/naked) | 3D-модель нейкеда, исходники и инструкция по доработке. Хранится отдельно от сайта |
 | [scripts](scripts), [tests](tests) | Автономная сборка, превью и тесты |
 
 После замены снимков обновите миниатюры соответствующей модели командой `node scripts/thumbnails.mjs cfmoto-675nk` или `node scripts/thumbnails.mjs voge-r800`. Для этого нужен Chromium из Playwright. На сайте браузер выбирает один из двух размеров WebP по плотности экрана. Автономный HTML включает только более чёткий комплект миниатюр. В галерее и при увеличении используются оригиналы.
