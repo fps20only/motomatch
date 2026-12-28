@@ -179,6 +179,8 @@ test("All specifications appear once under their section headings", async (t) =>
 				nodes.every(
 					(node) =>
 						node.colSpan === 3 &&
+						getComputedStyle(node, "::before").content === "none" &&
+						getComputedStyle(node).backgroundColor === "rgb(242, 242, 242)" &&
 						Math.abs(node.offsetWidth - node.closest("table").offsetWidth) <= 1,
 				),
 			),
