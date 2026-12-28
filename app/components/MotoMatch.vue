@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
 import BikeGallery from "./BikeGallery.vue";
+import ComparisonRequest from "./ComparisonRequest.vue";
 import GalleryIcons from "./GalleryIcons.vue";
 import SpecsTable from "./SpecsTable.vue";
 
@@ -153,6 +154,7 @@ onUnmounted(() => window.removeEventListener("scroll", activeLink));
 					Оснащение зависит от рынка и года выпуска. «Не указано» означает, что
 					в каталоге нет информации об этой функции.
 				</p>
+				<ComparisonRequest />
 				<footer class="project-links">
 					<a href="#compare">К сравнению ↑</a>
 					<a

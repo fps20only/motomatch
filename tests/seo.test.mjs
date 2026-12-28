@@ -77,6 +77,14 @@ test("Initial HTML is readable without scripts and names the canonical host", as
 	);
 	assert.equal(await p.locator(".tools").isVisible(), false);
 	assert.equal(await p.locator(".summary h3").count(), 3);
+	assert.equal(
+		await p.locator('a[href^="mailto:vlad.fps20@gmail.com?"]').isVisible(),
+		true,
+	);
+	assert.equal(
+		await p.locator('a[href="https://t.me/fps20only"]').isVisible(),
+		true,
+	);
 	const repo = p.getByRole("link", { name: "Код на GitHub" });
 	assert.equal(await repo.isVisible(), true);
 	assert.equal(

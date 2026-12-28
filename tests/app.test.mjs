@@ -290,6 +290,33 @@ test("Header keeps navigation without sharing controls on desktop and mobile", a
 		assert.ok(p.url().endsWith("#compare"));
 	}
 });
+test("Comparison requests open an email draft or a direct Telegram contact", async (t) => {
+	const p = await visit(t);
+	const request = p.getByRole("region", {
+		name: "Какие мотоциклы сравнить дальше?",
+	});
+	assert.match(await request.innerText(), /За чашку кофе/);
+	const email = request.getByRole("link", { name: "vlad.fps20@gmail.com" });
+	const mailto = new URL(await email.getAttribute("href"));
+	assert.equal(mailto.protocol, "mailto:");
+	assert.equal(mailto.pathname, "vlad.fps20@gmail.com");
+	assert.match(mailto.searchParams.get("subject"), /MotoMatch/);
+	assert.match(mailto.searchParams.get("body"), /1\.\s+2\./);
+	const telegram = request.getByRole("link", { name: "Telegram @fps20only" });
+	assert.equal(await telegram.getAttribute("href"), "https://t.me/fps20only");
+	assert.equal(await telegram.getAttribute("rel"), "noopener");
+	for (const width of [320, 390, 581, 768, 961, 1280]) {
+		await p.setViewportSize({ width, height: 820 });
+		await request.scrollIntoViewIfNeeded();
+		const box = await request.boundingBox();
+		const mail = await email.boundingBox();
+		const chat = await telegram.boundingBox();
+		assert.ok(box.x >= 0 && box.x + box.width <= width);
+		assert.ok(mail.x >= box.x && chat.x + chat.width <= box.x + box.width);
+		assert.ok(mail.height >= 44 && chat.height >= 44);
+		assert.ok(mail.x + mail.width < chat.x || mail.y + mail.height < chat.y);
+	}
+});
 test("Offline footer keeps both links accessible on narrow and wide screens", async (t) => {
 	const p = await visit(t);
 	const repo = p.getByRole("link", { name: "Код на GitHub" });
