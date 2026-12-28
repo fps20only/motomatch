@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import type { GalleryImages } from "../../shared/site";
 import BikeGallery from "./BikeGallery.vue";
 import ComparisonRequest from "./ComparisonRequest.vue";
 import GalleryIcons from "./GalleryIcons.vue";
 import MotoMatchLogo from "./MotoMatchLogo.vue";
 import SpecsTable from "./SpecsTable.vue";
 
-defineProps<{ images: string[][] }>();
+defineProps<{ images: GalleryImages }>();
 const mounted = ref(false);
 onMounted(() => {
 	mounted.value = true;

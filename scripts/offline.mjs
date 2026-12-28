@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import vue from "@vitejs/plugin-vue";
 import { build } from "vite";
-import { bikes, paths } from "../shared/site.ts";
+import { bikes, paths, thumbs } from "../shared/site.ts";
 
 // The file:// viewer uses the same Vue tree as Nuxt, bundled with local assets.
 const result = await build({
@@ -21,12 +21,14 @@ const result = await build({
 const files = result.flatMap(({ output }) => output);
 const css = files.find((file) => file.fileName.endsWith(".css")).source;
 const js = files.find((file) => file.type === "chunk").code;
-const photos = paths.map((list, b) =>
-	list.map(
-		(file) =>
-			`data:image/${bikes[b].format === "jpg" ? "jpeg" : "webp"};base64,${readFileSync(`public/${file}`, "base64")}`,
-	),
-);
+function embed(file) {
+	const mime = file.endsWith(".jpg") ? "jpeg" : "webp";
+	return `data:image/${mime};base64,${readFileSync(`public/${file}`, "base64")}`;
+}
+const images = {
+	photos: paths.map((row) => row.map(embed)),
+	thumbs: thumbs.map((row) => row.map(({ dense }) => ({ src: embed(dense) }))),
+};
 const licenses = readFileSync("public/fonts/LICENSE.txt", "utf8");
 mkdirSync("outputs", { recursive: true });
 writeFileSync(
@@ -38,7 +40,7 @@ writeFileSync(
 <title>${bikes.map((bike) => bike.name).join(" и ")} | MotoMatch</title>
 <style>${css}</style></head>
 <body><div id="app"></div>
-<script type="application/json" id="images">${JSON.stringify(photos)}</script>
+<script type="application/json" id="images">${JSON.stringify(images)}</script>
 <script>${js.replaceAll("</script", "<\\/script")}</script>
 <!-- ${licenses} -->
 </body></html>`,

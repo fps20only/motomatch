@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { bikes } from "../../shared/site";
+import { bikes, type GalleryImages } from "../../shared/site";
 import { at } from "../utils/at";
 import { useGallery } from "../utils/useGallery";
 
-const props = defineProps<{ images: string[][] }>();
+const props = defineProps<{ images: GalleryImages }>();
 const {
 	state,
 	mono,
@@ -24,7 +24,7 @@ const {
 	pointerDown,
 	pointerMove,
 	stopDrag,
-} = useGallery(props.images);
+} = useGallery(props.images.photos);
 const titles = names.map(
 	(name) => name.charAt(0).toUpperCase() + name.slice(1),
 );
@@ -184,7 +184,7 @@ const viewTitle = computed(() =>
 								width="2560"
 								:height="b ? 1707 : 2048"
 								fetchpriority="high"
-								:src="at(at(images, b), at(state.angles, b))"
+								:src="at(at(images.photos, b), at(state.angles, b))"
 								:alt="`${bike.name}, вид ${names[at(state.angles, b)]}`"
 								:data-index="at(state.angles, b)"
 							>
@@ -283,7 +283,9 @@ const viewTitle = computed(() =>
 									alt=""
 									:data-b="b"
 									:data-a="a"
-									:src="at(images[bikes.length + b] ?? at(images, b), a)"
+									decoding="async"
+									fetchpriority="low"
+									v-bind="at(at(images.thumbs, b), a)"
 								></span
 							>{{ label }}
 						</button>

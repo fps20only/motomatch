@@ -6,6 +6,8 @@ function defineBike(bike: {
 	model: string;
 	accent: `#${string}`;
 	format: "webp" | "jpg";
+	// Full image width at the largest 1x rail size, including catalogue margins.
+	thumbWidth: number;
 }) {
 	return { ...bike, name: `${bike.brand} ${bike.model}` };
 }
@@ -17,6 +19,7 @@ export const bikes = [
 		model: "R800",
 		accent: "#ffcc00",
 		format: "webp",
+		thumbWidth: 130,
 	}),
 	defineBike({
 		id: "cfmoto-675nk",
@@ -24,6 +27,7 @@ export const bikes = [
 		model: "675NK",
 		accent: "#00acd9",
 		format: "jpg",
+		thumbWidth: 162,
 	}),
 ] as const;
 
@@ -41,9 +45,22 @@ export const paths = bikes.map(({ id, format }) =>
 	views.map((view) => `images/${id}-${view}.${format}`),
 );
 export const thumbs = bikes.map(({ id }) =>
-	views.map((view) => `images/${id}-${view}-small.webp`),
+	views.map((view) => ({
+		small: `images/${id}-${view}-small.webp`,
+		dense: `images/${id}-${view}-small-2x.webp`,
+	})),
 );
-export const images = [...paths, ...thumbs].map((list) =>
-	list.map((file) => `/${file}`),
-);
+export type GalleryImages = {
+	photos: string[][];
+	thumbs: { src: string; srcset?: string }[][];
+};
+export const images: GalleryImages = {
+	photos: paths.map((row) => row.map((file) => `/${file}`)),
+	thumbs: thumbs.map((row) =>
+		row.map(({ small, dense }) => ({
+			srcset: `/${dense} 2x`,
+			src: `/${small}`,
+		})),
+	),
+};
 export const card = "images/voge-r800-vs-cfmoto-675nk.jpg";

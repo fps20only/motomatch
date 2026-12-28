@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
-import { paths } from "../shared/site.ts";
+import { paths, thumbs } from "../shared/site.ts";
 import { serve } from "./serve.mjs";
 
 const origin = "https://motomatch.chernikov.pro/";
@@ -18,9 +18,10 @@ after(async () => {
 	host.close();
 	await browser.close();
 });
-async function visit(t, js, setup) {
+async function visit(t, js, setup, deviceScaleFactor = 1) {
 	const p = await browser.newPage({
 		javaScriptEnabled: js,
+		deviceScaleFactor,
 		reducedMotion: "reduce",
 		viewport: { width: 390, height: 844 },
 	});
@@ -154,6 +155,36 @@ test("All published gallery assets, table filters and mobile layout work", async
 		await p.evaluate(() => document.fonts.check("italic 800 24px Barlow")),
 		true,
 	);
+});
+test("Each rail fetches only one thumbnail per angle for the display density", async (t) => {
+	for (const [density, variant] of [
+		[1, "small"],
+		[2, "dense"],
+	]) {
+		const p = await visit(t, true, undefined, density);
+		for (const count of [1, 2]) {
+			if (count === 2) await p.locator(".tools label").click();
+			await p.locator(".thumb img").first().waitFor();
+			const selected = await p
+				.locator(".thumb img")
+				.evaluateAll(async (nodes) => {
+					await Promise.all(nodes.map((img) => img.decode()));
+					return nodes.map((img) => img.currentSrc);
+				});
+			const expected = thumbs
+				.slice(0, count)
+				.flat()
+				.map((pair) => host.url + pair[variant]);
+			assert.deepEqual(selected, expected);
+			const fetched = await p.evaluate(() =>
+				performance
+					.getEntriesByType("resource")
+					.map((entry) => entry.name)
+					.filter((name) => name.includes("-small")),
+			);
+			assert.deepEqual(fetched.sort(), expected.sort());
+		}
+	}
 });
 test("Only adjacent full-size views load after the active pair, including wraparound", async (t) => {
 	const p = await visit(t, true);

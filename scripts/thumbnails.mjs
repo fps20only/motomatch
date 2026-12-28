@@ -14,24 +14,47 @@ try {
 	for (const [angle, file] of paths[index].entries()) {
 		const mime = bikes[index].format === "jpg" ? "jpeg" : "webp";
 		const src = readFileSync(`public/${file}`, "base64");
-		const thumbnail = await page.evaluate(async (source) => {
-			const photo = new Image();
-			photo.src = source;
-			await photo.decode();
-			const canvas = document.createElement("canvas");
-			canvas.width = 300;
-			canvas.height = Math.round(
-				(300 * photo.naturalHeight) / photo.naturalWidth,
-			);
-			const context = canvas.getContext("2d");
-			context.imageSmoothingQuality = "high";
-			context.drawImage(photo, 0, 0, canvas.width, canvas.height);
-			return canvas.toDataURL("image/webp", 0.88).split(",")[1];
-		}, `data:image/${mime};base64,${src}`);
-		writeFileSync(
-			`public/${thumbs[index][angle]}`,
-			Buffer.from(thumbnail, "base64"),
+		const variants = await page.evaluate(
+			async ({ source, width }) => {
+				const photo = new Image();
+				photo.src = source;
+				await photo.decode();
+				async function resize(size) {
+					const canvas = document.createElement("canvas");
+					canvas.width = size;
+					canvas.height = Math.round(
+						(size * photo.naturalHeight) / photo.naturalWidth,
+					);
+					const bitmap = await createImageBitmap(photo, {
+						resizeWidth: canvas.width,
+						resizeHeight: canvas.height,
+						resizeQuality: "high",
+					});
+					// White is neutral under the rail's multiply blend and saves the alpha channel.
+					const context = canvas.getContext("2d", { alpha: false });
+					context.fillStyle = "#fff";
+					context.fillRect(0, 0, canvas.width, canvas.height);
+					context.drawImage(bitmap, 0, 0);
+					bitmap.close();
+					return canvas.toDataURL("image/webp", 0.8).split(",")[1];
+				}
+				return {
+					// Leave room for subpixel alignment and fine detail on 1x screens.
+					small: await resize(Math.round(width * 1.5)),
+					dense: await resize(width * 2),
+				};
+			},
+			{
+				source: `data:image/${mime};base64,${src}`,
+				width: bikes[index].thumbWidth,
+			},
 		);
+		for (const [variant, data] of Object.entries(variants)) {
+			writeFileSync(
+				`public/${thumbs[index][angle][variant]}`,
+				Buffer.from(data, "base64"),
+			);
+		}
 	}
 } finally {
 	await browser.close();

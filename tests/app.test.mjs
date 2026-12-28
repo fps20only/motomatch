@@ -76,6 +76,30 @@ test("Model accents match across gallery, independent rails and specs", async (t
 		assert.ok(colors.length > 0 && colors.every((value) => value === color));
 	}
 });
+test("Offline rails decode compact embedded thumbnails for both bikes", async (t) => {
+	const p = await visit(t);
+	await p.locator(".tools label").click();
+	const widths = await p.locator(".thumb img").evaluateAll((nodes) =>
+		Promise.all(
+			nodes.map(async (img) => {
+				await img.decode();
+				return img.currentSrc.startsWith("data:image/webp;")
+					? img.naturalWidth
+					: 0;
+			}),
+		),
+	);
+	assert.deepEqual(
+		widths,
+		bikes.flatMap((bike) => Array(8).fill(bike.thumbWidth * 2)),
+	);
+	assert.deepEqual(
+		await p
+			.locator(".frame img")
+			.evaluateAll((nodes) => nodes.map((img) => img.naturalWidth)),
+		[2560, 2560],
+	);
+});
 test("All angle pairs load offline, rotate independently and relink", async (t) => {
 	const p = await visit(t);
 	for (let i = 0; i < 8; i++) {

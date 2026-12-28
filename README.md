@@ -73,10 +73,10 @@ Biome проверяет форматирование и код, Nuxt прове
 | [app/utils/plates.ts](app/utils/plates.ts), [app/assets/style.css](app/assets/style.css) | Маски окраски, стили и локальные шрифты |
 | [app/utils/table.ts](app/utils/table.ts) | Характеристики и критерии преимуществ |
 | [shared/site.ts](shared/site.ts), [server/routes](server/routes) | Модели, цвета, адреса изображений, карта сайта и robots.txt |
-| [public/images](public/images) | 16 исходных фотографий, 16 миниатюр и карточка |
+| [public/images](public/images) | 16 исходных фотографий, по две версии каждой миниатюры и карточка |
 | [scripts](scripts), [tests](tests) | Автономная сборка, превью и тесты |
 
-После замены снимков обновите миниатюры соответствующей модели командой `node scripts/thumbnails.mjs cfmoto-675nk` или `node scripts/thumbnails.mjs voge-r800`. Для этого нужен Chromium из Playwright.
+После замены снимков обновите миниатюры соответствующей модели командой `node scripts/thumbnails.mjs cfmoto-675nk` или `node scripts/thumbnails.mjs voge-r800`. Для этого нужен Chromium из Playwright. На сайте браузер выбирает один из двух размеров WebP по плотности экрана. Автономный HTML включает только более чёткий комплект миниатюр. В галерее и при увеличении используются оригиналы.
 
 Инструкции для агентов — в [AGENTS.md](AGENTS.md).
 
