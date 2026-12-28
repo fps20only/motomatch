@@ -506,6 +506,14 @@ h1 {
 	height: 24px;
 	width: 24px;
 }
+#blendHint:before {
+	content: " · ";
+}
+@media (pointer: coarse) {
+	.spaceHint {
+		display: none;
+	}
+}
 .merged .versus,
 .zoomed .versus {
 	clip-path: inset(50%);
@@ -515,6 +523,7 @@ h1 {
 }
 #stage.blend {
 	touch-action: pinch-zoom;
+	-webkit-touch-callout: none;
 }
 .merged .cell {
 	position: absolute;
@@ -1127,6 +1136,13 @@ body.focus {
 	}
 	.hint {
 		font-size: 12px;
+		text-align: center;
+	}
+	#blendHint {
+		display: block;
+	}
+	#blendHint:before {
+		content: none;
 	}
 	.hint svg {
 		width: 20px;

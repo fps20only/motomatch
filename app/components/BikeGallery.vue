@@ -12,6 +12,8 @@ const {
 	zoomed,
 	wide,
 	hint,
+	heldBy,
+	rememberButton,
 	comparisonValue,
 	labels,
 	names,
@@ -33,7 +35,11 @@ const viewTitle = computed(() =>
 );
 </script>
 <template>
-	<section id="compare" aria-label="Визуальное сравнение">
+	<section
+		id="compare"
+		aria-label="Визуальное сравнение"
+		@pointerdown="rememberButton"
+	>
 		<div class="studio" :class="{ merged: state.mode !== 'pair', zoomed }">
 			<div class="tools wrap">
 				<label class="toggle" title="Поворачивать оба мотоцикла вместе"
@@ -149,6 +155,8 @@ const viewTitle = computed(() =>
 					:style="{ '--cut': `${state.cut}%` }"
 					@pointerdown="pointerDown"
 					@pointermove="pointerMove"
+					@pointerup="stopDrag"
+					@pointercancel="stopDrag"
 					@lostpointercapture="stopDrag"
 				>
 					<div
@@ -160,8 +168,8 @@ const viewTitle = computed(() =>
 							opacity:
 								state.mode === 'blend'
 									? b
-										? state.fade / 100
-										: 1 - state.fade / 100
+										? comparisonValue / 100
+										: 1 - comparisonValue / 100
 									: 1,
 						}"
 					>
@@ -190,10 +198,13 @@ const viewTitle = computed(() =>
 						min="0"
 						max="100"
 						v-model.number="comparisonValue"
+						:aria-describedby="
+							state.mode === 'blend' ? 'galleryHint' : undefined
+						"
 						:aria-valuetext="
 							state.mode === 'wipe'
 								? `${bikes[0].brand} ${state.cut}%, ${bikes[1].brand} ${100 - state.cut}%`
-								: `${bikes[0].brand} ${100 - state.fade}%, ${bikes[1].brand} ${state.fade}%`
+								: `${bikes[0].brand} ${100 - comparisonValue}%, ${bikes[1].brand} ${comparisonValue}%`
 						"
 						:aria-label="
 							state.mode === 'wipe'
@@ -204,7 +215,7 @@ const viewTitle = computed(() =>
 				</div>
 			</div>
 			<div class="under">
-				<div class="hint">
+				<div class="hint" id="galleryHint">
 					<svg aria-hidden="true">
 						<use
 							:href="
@@ -215,7 +226,17 @@ const viewTitle = computed(() =>
 										: '#turn'
 							"
 						/>
-					</svg><span>{{ hint }}</span>
+					</svg>
+					<span v-if="heldBy">
+						Отпустите, чтобы увидеть {{ bikes[1].name }}
+					</span>
+					<span v-else>
+						{{ hint }}
+						<span v-if="state.mode === 'blend'" id="blendHint"
+							>Удерживайте <span class="spaceHint">пробел или </span>фото для
+							сравнения</span
+						>
+					</span>
 				</div>
 			</div>
 		</div>

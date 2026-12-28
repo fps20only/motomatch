@@ -140,17 +140,21 @@ export function useGallery() {
 	const zoomed = ref(false);
 	const wide = ref(false);
 	const stageRef = useTemplateRef<HTMLElement>("stage");
+	const heldBy = ref<"space" | "pointer" | null>(null);
 	const hint = computed(() => {
 		if (zoomed.value)
 			return state.mode === "wipe"
 				? "Тяните за линию или за фото"
 				: "Перетащите для осмотра";
-		if (state.mode === "blend") return "Тяните фото, чтобы менять прозрачность";
+		if (state.mode === "blend") return "Тяните для смены прозрачности";
 		return state.mode === "wipe" ? "Двигайте шторку" : "Потяните для поворота";
 	});
 	// Native keyboard and screen-reader control for the same gesture area.
 	const comparisonValue = computed({
-		get: () => (state.mode === "blend" ? state.fade : state.cut),
+		get: () => {
+			if (state.mode !== "blend") return state.cut;
+			return heldBy.value ? 0 : state.fade;
+		},
 		set: (value: number) => {
 			if (state.mode === "blend") state.fade = value;
 			else state.cut = value;
@@ -281,6 +285,7 @@ export function useGallery() {
 	}
 
 	function setZoom(next: boolean) {
+		cancelInteraction();
 		zoomed.value = next;
 		pan();
 	}
@@ -289,6 +294,7 @@ export function useGallery() {
 		setZoom(false);
 	}
 	function focusView() {
+		cancelInteraction();
 		wide.value = !wide.value;
 		document.body.classList.toggle("focus", wide.value);
 		$("header").inert = $("#specs").inert = $("#sources").inert = wide.value;
@@ -325,11 +331,19 @@ export function useGallery() {
 		action: "wipe" | "blend" | "pan" | "rotate";
 		fade: number;
 		axis?: "x" | "y";
+		holdTimer?: number;
 	} | null = null;
+	// Leave focus on the selected angle for arrow keys. Tab restores native
+	// Space activation on buttons reached by keyboard.
+	let clickedButton: Element | null = null;
+	function rememberButton(e: PointerEvent) {
+		clickedButton =
+			e.target instanceof Element ? e.target.closest("button") : null;
+	}
 	function pointerDown(e: PointerEvent) {
 		const stage = stageRef.value;
 		if (!stage) return;
-		if (e.button !== 0 || gesture) return;
+		if (e.button !== 0 || gesture || heldBy.value) return;
 		const bounds = stage.getBoundingClientRect();
 		const x = e.clientX - bounds.left;
 		const b = Number(x > bounds.width / 2);
@@ -355,6 +369,12 @@ export function useGallery() {
 		};
 		stage.setPointerCapture(e.pointerId);
 		stage.classList.add("dragging");
+		if (state.mode === "blend") {
+			// Give a normal fade or pan time to start without flashing a single bike.
+			gesture.holdTimer = window.setTimeout(() => {
+				heldBy.value = "pointer";
+			}, 160);
+		}
 		if (action === "wipe" || action === "blend")
 			$(".stageRange").focus({ preventScroll: true });
 		if (action === "wipe") state.cut = Math.round((x / bounds.width) * 100);
@@ -367,11 +387,16 @@ export function useGallery() {
 		const bounds = stage.getBoundingClientRect();
 		const x = e.clientX - g.x;
 		const y = e.clientY - g.y;
+		if (g.holdTimer !== undefined) {
+			if (Math.max(Math.abs(x), Math.abs(y)) < 6) return;
+			window.clearTimeout(g.holdTimer);
+			g.holdTimer = undefined;
+			heldBy.value = null;
+		}
 		if (g.action === "blend") {
 			// Lock to the first deliberate direction so diagonal drift cannot
 			// reverse a fade. Keep the current mix when a new drag starts.
 			if (!g.axis) {
-				if (Math.max(Math.abs(x), Math.abs(y)) < 3) return;
 				g.axis = Math.abs(x) >= Math.abs(y) ? "x" : "y";
 			}
 			const delta =
@@ -397,13 +422,58 @@ export function useGallery() {
 			if (next !== state.angles[g.b]) choose(g.b, next);
 		}
 	}
-	function stopDrag() {
+	function stopDrag(e?: PointerEvent) {
+		if (!gesture || (e && gesture.pointer !== e.pointerId)) return;
+		window.clearTimeout(gesture.holdTimer);
+		if (heldBy.value === "pointer") {
+			if (e?.type === "pointerup") state.fade = 100;
+			heldBy.value = null;
+		}
 		gesture = null;
 		stageRef.value?.classList.remove("dragging");
 	}
+	function cancelInteraction() {
+		stopDrag();
+		heldBy.value = null;
+	}
+	function keyup(e: KeyboardEvent) {
+		if (e.code === "Space" && heldBy.value === "space") {
+			e.preventDefault();
+			heldBy.value = null;
+			state.fade = 100;
+		}
+	}
 	function keydown(e: KeyboardEvent) {
+		if (e.key === "Tab") clickedButton = null;
+		if (
+			e.code === "Space" &&
+			state.mode === "blend" &&
+			!e.altKey &&
+			!e.ctrlKey &&
+			!e.metaKey &&
+			!e.shiftKey
+		) {
+			if (heldBy.value === "space") {
+				e.preventDefault();
+				return;
+			}
+			const bounds = stageRef.value?.getBoundingClientRect();
+			if (
+				!bounds ||
+				bounds.bottom <= 0 ||
+				bounds.top >= window.innerHeight ||
+				!(e.target instanceof Element) ||
+				(e.target !== clickedButton &&
+					!e.target.matches('body, #stage .stageRange, [data-mode="blend"]'))
+			)
+				return;
+			e.preventDefault();
+			if (!gesture && !e.repeat) heldBy.value = "space";
+			return;
+		}
 		if (e.key === "Escape") {
-			if (zoomed.value) setZoom(false);
+			if (heldBy.value) cancelInteraction();
+			else if (zoomed.value) setZoom(false);
 			else if (wide.value) focusView();
 		}
 		if (
@@ -426,6 +496,9 @@ export function useGallery() {
 	onMounted(async () => {
 		mounted.value = true;
 		document.addEventListener("keydown", keydown);
+		document.addEventListener("keyup", keyup);
+		window.addEventListener("blur", cancelInteraction);
+		document.addEventListener("visibilitychange", cancelInteraction);
 		window.addEventListener("resize", resize);
 		await nextTick();
 		if (!stageRef.value) return;
@@ -434,8 +507,12 @@ export function useGallery() {
 		resize();
 	});
 	onUnmounted(() => {
+		cancelInteraction();
 		observer?.disconnect();
 		document.removeEventListener("keydown", keydown);
+		document.removeEventListener("keyup", keyup);
+		window.removeEventListener("blur", cancelInteraction);
+		document.removeEventListener("visibilitychange", cancelInteraction);
 		window.removeEventListener("resize", resize);
 		document.body.classList.remove("focus");
 		document.documentElement.classList.remove("mono");
@@ -447,6 +524,8 @@ export function useGallery() {
 		zoomed,
 		wide,
 		hint,
+		heldBy,
+		rememberButton,
 		comparisonValue,
 		labels,
 		names,

@@ -186,6 +186,107 @@ test("Switching modes preserves headings, stage and controls in both layouts", a
 		}
 	}
 });
+async function assertBlend(p, fade) {
+	const slider = p.locator(".blend .stageRange");
+	assert.equal(await slider.inputValue(), String(fade));
+	assert.deepEqual(
+		await p
+			.locator(".cell")
+			.evaluateAll((nodes) =>
+				nodes.map((n) => Number(getComputedStyle(n).opacity)),
+			),
+		[(100 - fade) / 100, fade / 100],
+	);
+}
+test("Space compares the two bikes without scrolling or activating other controls", async (t) => {
+	const p = await visit(t);
+	await p.locator("[data-mode=blend]").click();
+	const top = await p.evaluate(() => scrollY);
+	await p.keyboard.down("Space");
+	await p.keyboard.down("Space");
+	await assertBlend(p, 0);
+	await p.keyboard.up("Space");
+	await assertBlend(p, 100);
+	await p.locator(".shot").nth(2).click();
+	await p.keyboard.press("ArrowRight");
+	await p.keyboard.down("Space");
+	await assertBlend(p, 0);
+	await p.keyboard.up("Space");
+	await assertBlend(p, 100);
+	assert.deepEqual(await angles(p), [3, 3]);
+	assert.equal(await p.evaluate(() => scrollY), top);
+	await p.locator("[data-mode=blend]").focus();
+	await p.keyboard.press("Tab");
+	await p.keyboard.press("Space");
+	assert.equal(await p.locator("#mono").getAttribute("aria-pressed"), "true");
+	await p.locator(".stageRange").press("ArrowLeft");
+	await p.keyboard.down("Space");
+	await assertBlend(p, 0);
+	await p.evaluate(() => window.dispatchEvent(new Event("blur")));
+	await p.keyboard.up("Space");
+	await assertBlend(p, 99);
+	await p.keyboard.down("Space");
+	await p.locator("[data-mode=wipe]").click();
+	await p.keyboard.up("Space");
+	assert.equal(await p.locator(".wipe .stageRange").inputValue(), "50");
+	await p.locator("[data-mode=blend]").click();
+	await assertBlend(p, 99);
+});
+test("Holding a zoomed photo switches bikes without moving the frame", async (t) => {
+	const p = await visit(t);
+	await p.locator("[data-mode=blend]").click();
+	await p.locator("#full").click();
+	await p.locator("#magnify").click();
+	await drag(p, 0.4, 0.53);
+	const stage = p.locator("#stage");
+	const position = await stage.getAttribute("style");
+	await stage.hover();
+	await p.mouse.down();
+	await p.waitForFunction(
+		() => document.querySelector(".stageRange").value === "0",
+	);
+	await assertBlend(p, 0);
+	await p.mouse.up();
+	await assertBlend(p, 100);
+	assert.equal(await stage.getAttribute("style"), position);
+});
+test("Touch holds compare bikes, while swipes and cancelled touches preserve the mix", async (t) => {
+	const p = await visit(t, 390);
+	await p.locator("[data-mode=blend]").tap();
+	const box = await p.locator("#stage").boundingBox();
+	const session = await p.context().newCDPSession(p);
+	const touch = (type, offset = 0) =>
+		session.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints:
+				type === "touchEnd" || type === "touchCancel"
+					? []
+					: [{ x: box.x + box.width / 2 + offset, y: box.y + box.height / 2 }],
+		});
+	const hold = async () => {
+		await touch("touchStart");
+		await p.waitForFunction(
+			() => document.querySelector(".stageRange").value === "0",
+		);
+		await assertBlend(p, 0);
+	};
+	await hold();
+	await touch("touchCancel");
+	await assertBlend(p, 50);
+	await hold();
+	await touch("touchMove", 49);
+	await touch("touchEnd");
+	await assertBlend(p, 75);
+	await hold();
+	await touch("touchEnd");
+	await assertBlend(p, 100);
+	await touch("touchStart");
+	await touch("touchMove", -98);
+	await touch("touchEnd");
+	await assertBlend(p, 50);
+	await p.locator("#stage").tap();
+	await assertBlend(p, 50);
+});
 test("Dragging a blended photo along either axis changes opacity without rotating", async (t) => {
 	const p = await visit(t);
 	await p.locator("[data-mode=blend]").click();
