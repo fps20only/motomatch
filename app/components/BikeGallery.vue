@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { bikes } from "../../shared/site";
 import { at } from "../utils/at";
 import { useGallery } from "../utils/useGallery";
 
@@ -12,7 +13,6 @@ const {
 	wide,
 	hint,
 	comparisonValue,
-	models,
 	labels,
 	names,
 	choose,
@@ -26,7 +26,7 @@ const {
 const titles = names.map(
 	(name) => name.charAt(0).toUpperCase() + name.slice(1),
 );
-const suffix = (b: number) => (state.linked ? "" : ` ${models[b]}`);
+const suffix = (b: number) => (state.linked ? "" : ` ${at(bikes, b).name}`);
 const zoomTitle = computed(() => (zoomed.value ? "Отдалить" : "Приблизить"));
 const viewTitle = computed(() =>
 	wide.value ? "Выйти из полноэкранного режима" : "На весь экран",
@@ -135,9 +135,12 @@ const viewTitle = computed(() =>
 			</div>
 			<div class="arena">
 				<h1>
-					<span class="bikeName v">VOGE R800</span>
-					<span class="versus"> vs </span>
-					<span class="bikeName c">CFMOTO 675NK</span>
+					<template v-for="(bike, i) in bikes" :key="bike.id">
+						<span v-if="i" class="versus"> vs </span>
+						<span class="bikeName" :style="{ '--accent': bike.accent }">{{
+							bike.name
+						}}</span>
+					</template>
 				</h1>
 				<div
 					id="stage"
@@ -149,8 +152,8 @@ const viewTitle = computed(() =>
 					@lostpointercapture="stopDrag"
 				>
 					<div
-						v-for="(model, b) in models"
-						:key="model"
+						v-for="(bike, b) in bikes"
+						:key="bike.id"
 						class="cell"
 						:data-id="b"
 						:style="{
@@ -170,7 +173,7 @@ const viewTitle = computed(() =>
 								:height="b ? 1707 : 2048"
 								fetchpriority="high"
 								:src="at(at(images, b), at(state.angles, b))"
-								:alt="`${model}, вид ${names[at(state.angles, b)]}`"
+								:alt="`${bike.name}, вид ${names[at(state.angles, b)]}`"
 								:data-index="at(state.angles, b)"
 							>
 						</div>
@@ -189,11 +192,13 @@ const viewTitle = computed(() =>
 						v-model.number="comparisonValue"
 						:aria-valuetext="
 							state.mode === 'wipe'
-								? `VOGE ${state.cut}%, CFMOTO ${100 - state.cut}%`
-								: `VOGE ${100 - state.fade}%, CFMOTO ${state.fade}%`
+								? `${bikes[0].brand} ${state.cut}%, ${bikes[1].brand} ${100 - state.cut}%`
+								: `${bikes[0].brand} ${100 - state.fade}%, ${bikes[1].brand} ${state.fade}%`
 						"
 						:aria-label="
-							state.mode === 'wipe' ? 'Положение шторки' : 'Видимость CFMOTO'
+							state.mode === 'wipe'
+								? 'Положение шторки'
+								: `Видимость ${bikes[1].brand}`
 						"
 					>
 				</div>
@@ -220,9 +225,9 @@ const viewTitle = computed(() =>
 					<strong
 						v-if="!state.linked"
 						class="bikeName"
-						:class="b ? 'c' : 'v'"
+						:style="{ '--accent': at(bikes, b).accent }"
 						>{{
-							b ? "675NK" : "R800"
+							at(bikes, b).model
 						}}</strong
 					>
 					<button
@@ -235,7 +240,7 @@ const viewTitle = computed(() =>
 					</button>
 					<fieldset
 						class="strip"
-						:aria-label="state.linked ? 'Общий ракурс' : models[b]"
+						:aria-label="state.linked ? 'Общий ракурс' : at(bikes, b).name"
 					>
 						<button
 							type="button"
@@ -271,8 +276,8 @@ const viewTitle = computed(() =>
 		</div>
 		<div class="sr" id="status" role="status">
 			{{
-				models
-					.map((model, b) => `${model}, вид ${names[at(state.angles, b)]}`)
+				bikes
+					.map((bike, b) => `${bike.name}, вид ${names[at(state.angles, b)]}`)
 					.join(". ")
 			}}
 		</div>

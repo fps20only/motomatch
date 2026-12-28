@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { base, card, images, paths } from "../shared/site";
+import { base, bikes, card, images, paths } from "../shared/site";
 import MotoMatch from "./components/MotoMatch.vue";
 import { at } from "./utils/at";
 
@@ -33,11 +33,10 @@ const graph = {
 				width: 1200,
 				height: 630,
 			},
-			about: ["VOGE", "CFMOTO"].map((brand, b) => {
-				const model = ["R800", "675NK"][b];
+			about: bikes.map(({ name, brand, model }, b) => {
 				return {
 					"@type": "Motorcycle",
-					name: `${brand} ${model}`,
+					name,
 					brand: { "@type": "Brand", name: brand },
 					model,
 					image: base + at(at(paths, b), 0),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { bikes } from "../../shared/site";
 import { comparisons } from "../utils/table";
 
 function rowsFor(id: number | null) {
@@ -85,8 +86,11 @@ onMounted(() => {
 		<thead>
 			<tr>
 				<th scope="col">Параметр</th>
-				<th scope="col"><span class="bikeName v">VOGE R800</span></th>
-				<th scope="col"><span class="bikeName c">CFMOTO 675NK</span></th>
+				<th v-for="bike in bikes" :key="bike.id" scope="col">
+					<span class="bikeName" :style="{ '--accent': bike.accent }">{{
+						bike.name
+					}}</span>
+				</th>
 			</tr>
 		</thead>
 		<tbody v-for="group in tableGroups" :key="group.id">
@@ -97,7 +101,12 @@ onMounted(() => {
 			</tr>
 			<tr v-for="item in group.rows" :key="item.label">
 				<th scope="row">{{ item.label }}</th>
-				<td v-for="(cell, i) in item.cells" :key="i" :class="i ? 'c' : 'v'">
+				<td
+					v-for="cell in item.cells"
+					:key="cell.bike.id"
+					:data-bike="cell.bike.id"
+					:style="{ '--accent': cell.bike.accent }"
+				>
 					<div class="reading">
 						<span class="value">{{ cell.value }}</span>
 						<small v-if="cell.note">{{ cell.note }}</small>

@@ -26,8 +26,6 @@
 	--ink: #13161c;
 	--muted: #606773;
 	--line: #e4e6eb;
-	--yellow: #ffcc00;
-	--cyan: #00acd9;
 	--display: italic 800 1em / 1 Barlow, sans-serif;
 	--pad: clamp(22px, 5vw, 90px);
 }
@@ -342,12 +340,6 @@ h1 {
 	align-items: center;
 	justify-content: center;
 	gap: 0.28em;
-}
-.v {
-	--accent: var(--yellow);
-}
-.c {
-	--accent: var(--cyan);
 }
 .bikeName:before {
 	content: "";

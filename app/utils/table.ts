@@ -1,3 +1,4 @@
+import { bikes } from "../../shared/site";
 import { sizes } from "./dimensions";
 
 type Row = [string, string, string, number[], string?, string?];
@@ -78,8 +79,9 @@ export const comparisons = rows
 		}) => ({
 			label,
 			groups,
-			cells: [a, b].map((value, index) => ({
-				value,
+			cells: bikes.map((bike, index) => ({
+				bike,
+				value: index === 0 ? a : b,
 				note: index === 0 ? noteA : noteB,
 				badge: advantage?.winner === index ? advantage.detail : undefined,
 				width: meter

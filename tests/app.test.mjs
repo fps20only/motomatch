@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import { bikes } from "../shared/site.ts";
 
 let browser;
 const url = pathToFileURL("outputs/MotoMatch.html").href;
@@ -45,6 +46,36 @@ async function drag(p, x1, x2, y1 = 0.5, y2 = 0.5) {
 	await p.mouse.move(r.x + x2 * r.width, r.y + y2 * r.height, { steps: 10 });
 	await p.mouse.up();
 }
+test("Model accents match across gallery, independent rails and specs", async (t) => {
+	const p = await visit(t);
+	await p.locator(".tools label").click();
+	await p.getByRole("button", { name: "Все", exact: true }).click();
+	for (const [i, bike] of bikes.entries()) {
+		const rgb = bike.accent
+			.slice(1)
+			.match(/../g)
+			.map((hex) => Number.parseInt(hex, 16));
+		const color = `rgb(${rgb.join(", ")})`;
+		for (const area of ["h1", ".rail", "thead"]) {
+			const label = p.locator(`${area} .bikeName`).nth(i);
+			assert.equal(
+				(await label.textContent()).trim(),
+				area === ".rail" ? bike.model : bike.name,
+			);
+			assert.equal(
+				await label.evaluate(
+					(el) => getComputedStyle(el, "::before").backgroundColor,
+				),
+				color,
+			);
+		}
+		const bars = p.locator(`td[data-bike="${bike.id}"] .bar i`);
+		const colors = await bars.evaluateAll((nodes) =>
+			nodes.map((el) => getComputedStyle(el).backgroundColor),
+		);
+		assert.ok(colors.length > 0 && colors.every((value) => value === color));
+	}
+});
 test("All angle pairs load offline, rotate independently and relink", async (t) => {
 	const p = await visit(t);
 	for (let i = 0; i < 8; i++) {
@@ -309,17 +340,19 @@ test("Advantages show the correct model and margin, without ranking ties or miss
 	}
 	await p.getByRole("button", { name: "Все", exact: true }).click();
 	assert.equal(await wins.count(), 5);
-	for (const [name, side, gap] of [
-		["Крутящий момент", "v", "+11 Н·м"],
-		["Топливный бак", "v", "+1,5 л"],
-		["Снаряжённая масса", "v", "Легче на 1 кг"],
-		["Дорожный просвет", "c", "+5 мм"],
-		["Диагональ дисплея", "v", "+2″"],
+	for (const [name, id, gap] of [
+		["Крутящий момент", "voge-r800", "+11 Н·м"],
+		["Топливный бак", "voge-r800", "+1,5 л"],
+		["Снаряжённая масса", "voge-r800", "Легче на 1 кг"],
+		["Дорожный просвет", "cfmoto-675nk", "+5 мм"],
+		["Диагональ дисплея", "voge-r800", "+2″"],
 	]) {
 		const row = p.locator("tbody tr:visible").filter({ hasText: name });
 		assert.equal(await row.locator(".advantage").count(), 1);
 		assert.ok(
-			(await row.locator(`td.${side} .advantage`).textContent()).endsWith(gap),
+			(
+				await row.locator(`td[data-bike="${id}"] .advantage`).textContent()
+			).endsWith(gap),
 		);
 	}
 	for (const width of [320, 375, 680, 768, 1024, 1440]) {

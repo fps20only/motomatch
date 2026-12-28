@@ -19,7 +19,6 @@ export function useGallery() {
 	const all = <T extends HTMLElement = HTMLElement>(s: string) =>
 		Array.from(document.querySelectorAll<T>(s));
 
-	const models = ["VOGE R800", "CFMOTO 675NK"];
 	const labels = [
 		"Слева",
 		"¾ слева",
@@ -449,7 +448,6 @@ export function useGallery() {
 		wide,
 		hint,
 		comparisonValue,
-		models,
 		labels,
 		names,
 		choose,

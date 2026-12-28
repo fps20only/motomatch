@@ -53,6 +53,8 @@ Biome проверяет форматирование и код, Nuxt прове
 
 ## Структура
 
+У каждой модели в [shared/site.ts](shared/site.ts) есть свой цвет `accent` в формате `#RRGGBB`. Он задаёт метки в заголовке, у ракурсов и в таблице, а также цвет полосок характеристик. При добавлении другой модели укажите её собственный цвет. У логотипа и кнопок общая палитра сайта.
+
 | Файлы | Назначение |
 | --- | --- |
 | [nuxt.config.ts](nuxt.config.ts), [app/app.vue](app/app.vue) | Конфигурация генерации, SEO, Open Graph и JSON-LD |
@@ -60,7 +62,7 @@ Biome проверяет форматирование и код, Nuxt прове
 | [app/utils/useGallery.ts](app/utils/useGallery.ts) | Масштаб, геометрия, жесты и синхронизация |
 | [app/utils/plates.ts](app/utils/plates.ts), [app/assets/style.css](app/assets/style.css) | Маски окраски, стили и локальные шрифты |
 | [app/utils/table.ts](app/utils/table.ts) | Характеристики и критерии преимуществ |
-| [shared/site.ts](shared/site.ts), [server/routes](server/routes) | Адреса изображений, карта сайта и robots.txt |
+| [shared/site.ts](shared/site.ts), [server/routes](server/routes) | Модели, цвета, адреса изображений, карта сайта и robots.txt |
 | [public/images](public/images) | 16 исходных фотографий, 8 миниатюр и карточка |
 | [scripts](scripts), [tests](tests) | Автономная сборка, превью и тесты |
 

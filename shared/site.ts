@@ -1,5 +1,32 @@
 export const base = "https://motomatch.chernikov.pro/";
-const models = ["voge-r800", "cfmoto-675nk"];
+
+function defineBike(bike: {
+	id: string;
+	brand: string;
+	model: string;
+	accent: `#${string}`;
+	format: "webp" | "jpg";
+}) {
+	return { ...bike, name: `${bike.brand} ${bike.model}` };
+}
+
+export const bikes = [
+	defineBike({
+		id: "voge-r800",
+		brand: "VOGE",
+		model: "R800",
+		accent: "#ffcc00",
+		format: "webp",
+	}),
+	defineBike({
+		id: "cfmoto-675nk",
+		brand: "CFMOTO",
+		model: "675NK",
+		accent: "#00acd9",
+		format: "jpg",
+	}),
+] as const;
+
 const views = [
 	"left",
 	"front-left",
@@ -10,8 +37,8 @@ const views = [
 	"rear",
 	"rear-left",
 ];
-export const paths = models.map((model, i) =>
-	views.map((view) => `images/${model}-${view}.${i ? "jpg" : "webp"}`),
+export const paths = bikes.map(({ id, format }) =>
+	views.map((view) => `images/${id}-${view}.${format}`),
 );
 export const thumbs = views.map(
 	(view) => `images/voge-r800-${view}-small.webp`,
