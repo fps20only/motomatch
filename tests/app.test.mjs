@@ -274,20 +274,27 @@ test("Advantages show the correct model and margin, without ranking ties or miss
 	await p.getByRole("button", { name: "Оснащение" }).click();
 	assert.equal(await wins.count(), 1);
 });
-test("Header keeps navigation without sharing controls on desktop and mobile", async (t) => {
+test("Only the brand remains in the header and scrolls away with the page", async (t) => {
 	const p = await visit(t);
 	for (const width of [1440, 390, 320]) {
 		await p.setViewportSize({ width, height: 820 });
-		assert.equal(await p.locator("header button,dialog").count(), 0);
+		await p.evaluate(() => window.scrollTo(0, 0));
+		assert.equal(await p.locator("header nav,header button,dialog").count(), 0);
+		assert.equal(await p.locator("header a").count(), 1);
 		const brand = p.locator("header .brand");
-		const link = p.locator('header a[href="#specs"]');
 		const logo = await brand.boundingBox();
-		const nav = await link.boundingBox();
-		assert.ok(logo.x + logo.width < nav.x && nav.x + nav.width <= width);
-		await link.click();
-		assert.ok(p.url().endsWith("#specs"));
+		assert.ok(logo.y >= 0 && logo.x >= 0 && logo.x + logo.width <= width);
 		await brand.click();
 		assert.ok(p.url().endsWith("#compare"));
+		assert.ok(Math.abs((await p.locator("#compare").boundingBox()).y) < 1);
+		await p
+			.locator("table")
+			.evaluate((table) =>
+				window.scrollBy(0, table.getBoundingClientRect().top + 100),
+			);
+		const header = await p.locator("header").boundingBox();
+		assert.ok(header.y + header.height <= 0);
+		assert.ok(Math.abs((await p.locator("thead").boundingBox()).y) < 1);
 	}
 });
 test("Comparison requests go directly to Telegram only", async (t) => {

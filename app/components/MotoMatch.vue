@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import BikeGallery from "./BikeGallery.vue";
 import ComparisonRequest from "./ComparisonRequest.vue";
 import GalleryIcons from "./GalleryIcons.vue";
@@ -7,26 +7,9 @@ import SpecsTable from "./SpecsTable.vue";
 
 defineProps<{ images: string[][] }>();
 const mounted = ref(false);
-const current = ref("#compare");
-function activeLink() {
-	const sources = document.getElementById("sources");
-	const specs = document.getElementById("specs");
-	if (!sources || !specs) return;
-	const atEnd =
-		window.scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
-	current.value =
-		atEnd || sources.getBoundingClientRect().top < 140
-			? "#sources"
-			: specs.getBoundingClientRect().top < 130
-				? "#specs"
-				: "#compare";
-}
 onMounted(() => {
 	mounted.value = true;
-	activeLink();
-	window.addEventListener("scroll", activeLink, { passive: true });
 });
-onUnmounted(() => window.removeEventListener("scroll", activeLink));
 </script>
 
 <template>
@@ -42,15 +25,6 @@ onUnmounted(() => window.removeEventListener("scroll", activeLink));
 					</svg
 					>MotoMatch</a
 				>
-				<nav aria-label="Разделы">
-					<a :class="{ current: current === '#compare' }" href="#compare"
-						>Сравнение</a
-					><a :class="{ current: current === '#specs' }" href="#specs"
-						>Характеристики</a
-					><a :class="{ current: current === '#sources' }" href="#sources"
-						>Источники</a
-					>
-				</nav>
 			</div>
 		</header>
 		<main>
