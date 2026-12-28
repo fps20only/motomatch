@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
+import { paths } from "../shared/site.ts";
 import { serve } from "./serve.mjs";
 
 const origin = "https://motomatch.chernikov.pro/";
@@ -17,7 +18,7 @@ after(async () => {
 	host.close();
 	await browser.close();
 });
-async function visit(t, js) {
+async function visit(t, js, setup) {
 	const p = await browser.newPage({
 		javaScriptEnabled: js,
 		reducedMotion: "reduce",
@@ -51,6 +52,7 @@ async function visit(t, js) {
 		await p.close();
 		assert.deepEqual(issues, []);
 	});
+	await setup?.(p);
 	await p.goto(host.url);
 	return p;
 }
@@ -153,6 +155,72 @@ test("All published gallery assets, table filters and mobile layout work", async
 		true,
 	);
 });
+test("Only adjacent full-size views load after the active pair, including wraparound", async (t) => {
+	const p = await visit(t, true);
+	const originals = paths.flat().map((file) => host.url + file);
+	async function checkDownloads(left, right) {
+		const expected = [left, right].flatMap((angles, bike) =>
+			angles.map((i) => host.url + paths[bike][i]),
+		);
+		await p.waitForFunction(
+			(urls) => urls.every((url) => performance.getEntriesByName(url).length),
+			expected,
+		);
+		const loaded = await p.evaluate(
+			(urls) =>
+				performance
+					.getEntriesByType("resource")
+					.filter((entry) => urls.includes(entry.name))
+					.map(({ name, startTime, responseEnd }) => ({
+						name,
+						startTime,
+						responseEnd,
+					})),
+			originals,
+		);
+		assert.deepEqual(loaded.map((row) => row.name).sort(), expected.sort());
+		return loaded;
+	}
+	const first = await checkDownloads([0, 1, 7], [0, 1, 7]);
+	const active = first.filter((row) =>
+		paths.some((list) => host.url + list[0] === row.name),
+	);
+	const ready = Math.max(...active.map((row) => row.responseEnd));
+	for (const row of first)
+		if (!active.includes(row)) assert.ok(row.startTime >= ready);
+	await p.locator(".shot").nth(1).click();
+	await checkDownloads([0, 1, 2, 7], [0, 1, 2, 7]);
+	await p.locator(".tools label").click();
+	await p.locator(".rail").last().locator(".shot").nth(4).click();
+	await p
+		.locator(".thumb img")
+		.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
+	assert.equal(await p.locator('.thumb img[src$="-small.webp"]').count(), 16);
+	await checkDownloads([0, 1, 2, 7], [0, 1, 2, 3, 4, 5, 7]);
+});
+test("Data saver skips speculative downloads but still allows rotation", async (t) => {
+	const p = await visit(t, true, (page) =>
+		page.addInitScript(() =>
+			Object.defineProperty(navigator, "connection", {
+				value: { saveData: true },
+			}),
+		),
+	);
+	await p.waitForLoadState("networkidle");
+	await p.locator(".shot").nth(3).click();
+	await p
+		.locator(".frame img")
+		.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
+	const loaded = await p.evaluate(() =>
+		performance.getEntriesByType("resource").map((entry) => entry.name),
+	);
+	for (const list of paths) {
+		assert.deepEqual(
+			list.filter((file) => loaded.includes(host.url + file)),
+			[list[0], list[3]],
+		);
+	}
+});
 test("Nuxt restores the comparison from a copied URL and keeps the original canonical", async (t) => {
 	const p = await visit(t, true);
 	await p.setViewportSize({ width: 1280, height: 840 });
@@ -191,7 +259,10 @@ test("Nuxt restores the comparison from a copied URL and keeps the original cano
 		mono: "1",
 		specs: "engine",
 	});
-	await p.reload();
+	// Complete speculative requests before navigating so the browser does
+	// not abort them when it discards this document.
+	await p.waitForLoadState("networkidle");
+	await p.reload({ waitUntil: "networkidle" });
 	await p.locator(".shot").first().waitFor();
 	assert.equal(await p.locator("#mono").getAttribute("aria-pressed"), "true");
 	assert.equal(await p.locator(".wipe .stageRange").inputValue(), "51");

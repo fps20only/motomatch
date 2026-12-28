@@ -23,7 +23,7 @@ function offset(value: string | null) {
 	return value && /^-?\d{1,2}(\.\d)?$/.test(value) ? Number(value) / 100 : 0;
 }
 
-export function useGallery() {
+export function useGallery(images: string[][]) {
 	const $ = <T extends HTMLElement = HTMLElement>(s: string) => {
 		const node = document.querySelector<T>(s);
 		if (!node) throw new Error(s);
@@ -355,6 +355,42 @@ export function useGallery() {
 		},
 	);
 	watch(mono, (on) => document.documentElement.classList.toggle("mono", on));
+	const warmed = new Set<string>();
+	watch(
+		[mounted, () => state.angles[0], () => state.angles[1]],
+		async ([ready], _, onCleanup) => {
+			if (!ready) return;
+			const { connection } = navigator as Navigator & {
+				connection?: { saveData?: boolean; effectiveType?: string };
+			};
+			if (connection?.saveData || connection?.effectiveType?.endsWith("2g"))
+				return;
+
+			// A fast drag can change the selected pair while it is decoding.
+			let stale = false;
+			onCleanup(() => {
+				stale = true;
+			});
+			const frames = all<HTMLImageElement>(".frame img");
+			await Promise.allSettled(frames.map((img) => img.decode()));
+			if (stale) return;
+			state.angles.forEach((angle, bike) => {
+				const shots = at(images, bike);
+				if (at(frames, bike).naturalWidth) warmed.add(at(shots, angle));
+				for (const step of [-1, 1]) {
+					const src = at(shots, (angle + step + shots.length) % shots.length);
+					if (warmed.has(src)) continue;
+					warmed.add(src);
+					const image = new Image();
+					image.fetchPriority = "low";
+					image.decoding = "async";
+					image.src = src;
+					image.decode().catch(() => warmed.delete(src));
+				}
+			});
+		},
+		{ flush: "post" },
+	);
 	watch(
 		() => [state.angles[0], state.angles[1], state.linked, state.mode],
 		() => {

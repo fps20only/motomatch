@@ -4,7 +4,7 @@ import { bikes } from "../../shared/site";
 import { at } from "../utils/at";
 import { useGallery } from "../utils/useGallery";
 
-defineProps<{ images: string[][] }>();
+const props = defineProps<{ images: string[][] }>();
 const {
 	state,
 	mono,
@@ -24,7 +24,7 @@ const {
 	pointerDown,
 	pointerMove,
 	stopDrag,
-} = useGallery();
+} = useGallery(props.images);
 const titles = names.map(
 	(name) => name.charAt(0).toUpperCase() + name.slice(1),
 );
@@ -283,7 +283,7 @@ const viewTitle = computed(() =>
 									alt=""
 									:data-b="b"
 									:data-a="a"
-									:src="at(b === 0 && images[2] ? images[2] : at(images, b), a)"
+									:src="at(images[bikes.length + b] ?? at(images, b), a)"
 								></span
 							>{{ label }}
 						</button>

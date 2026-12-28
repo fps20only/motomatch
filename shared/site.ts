@@ -40,10 +40,10 @@ export const views = [
 export const paths = bikes.map(({ id, format }) =>
 	views.map((view) => `images/${id}-${view}.${format}`),
 );
-export const thumbs = views.map(
-	(view) => `images/voge-r800-${view}-small.webp`,
+export const thumbs = bikes.map(({ id }) =>
+	views.map((view) => `images/${id}-${view}-small.webp`),
 );
-export const images = [...paths, thumbs].map((list) =>
+export const images = [...paths, ...thumbs].map((list) =>
 	list.map((file) => `/${file}`),
 );
 export const card = "images/voge-r800-vs-cfmoto-675nk.jpg";
