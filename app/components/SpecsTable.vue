@@ -2,16 +2,23 @@
 import { onMounted, ref } from "vue";
 import { comparisons } from "../utils/table";
 
-const categories = [
-	"Основные",
-	"Двигатель",
-	"Габариты",
-	"Шасси",
-	"Оснащение",
-	"Все",
+const overview = [
+	{
+		id: 0,
+		label: "Основные",
+		count: comparisons.filter((item) => item.groups.includes(0)).length,
+	},
+	{ id: null, label: "Все", count: comparisons.length },
+];
+const sections = [
+	{ id: 1, label: "Двигатель" },
+	{ id: 2, label: "Габариты" },
+	{ id: 3, label: "Шасси" },
+	{ id: 4, label: "Оснащение" },
 ];
 
-const category = ref(categories.length - 1);
+// Keep the full table readable before hydration and without JavaScript.
+const category = ref<number | null>(null);
 onMounted(() => {
 	category.value = 0;
 });
@@ -19,17 +26,33 @@ onMounted(() => {
 
 <template>
 	<h2>Характеристики</h2>
-	<fieldset class="tabs" aria-label="Группа характеристик">
-		<button
-			v-for="(label, i) in categories"
-			:key="label"
-			type="button"
-			:aria-pressed="i === category"
-			@click="category = i"
-		>
-			{{ label }}
-		</button>
-	</fieldset>
+	<div class="tabs">
+		<fieldset class="overview" aria-label="Обзор характеристик">
+			<button
+				v-for="{ id, label, count } in overview"
+				:key="label"
+				type="button"
+				:aria-description="`Количество параметров — ${count}`"
+				:aria-pressed="category === id"
+				@click="category = id"
+			>
+				{{ label
+				}}<span class="spec-count" aria-hidden="true">{{ count }}</span>
+			</button>
+		</fieldset>
+		<fieldset class="sections" aria-label="По разделам">
+			<span class="section-label" aria-hidden="true">По разделам</span>
+			<button
+				v-for="{ id, label } in sections"
+				:key="id"
+				type="button"
+				:aria-pressed="category === id"
+				@click="category = id"
+			>
+				{{ label }}
+			</button>
+		</fieldset>
+	</div>
 	<table>
 		<thead>
 			<tr>
@@ -42,9 +65,7 @@ onMounted(() => {
 			<tr
 				v-for="item in comparisons"
 				:key="item.label"
-				:hidden="
-					category !== categories.length - 1 && !item.groups.includes(category)
-				"
+				:hidden="category !== null && !item.groups.includes(category)"
 			>
 				<th scope="row">{{ item.label }}</th>
 				<td v-for="(cell, i) in item.cells" :key="i" :class="i ? 'c' : 'v'">

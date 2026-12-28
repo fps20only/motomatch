@@ -109,20 +109,28 @@ test("Six specification tabs include matching values and comparable weights", as
 	assert.equal(await p.getByText("Только отличия").count(), 0);
 	const groups = [
 		["Основные", 9, "Высота седла"],
+		["Все", 32, "Мощность"],
 		["Двигатель", 11, "Охлаждение"],
 		["Габариты", 8, "Высота седла"],
 		["Шасси", 7, "Передняя шина"],
 		["Оснащение", 10, "Контроль тяги"],
-		["Все", 32, "Мощность"],
 	];
+	const overview = p.getByRole("group", { name: "Обзор характеристик" });
+	const sections = p.getByRole("group", { name: "По разделам" });
+	assert.equal(await overview.getByRole("button").count(), 2);
+	assert.deepEqual(await overview.locator(".spec-count").allTextContents(), [
+		"9",
+		"32",
+	]);
 	assert.deepEqual(
-		await p.locator(".tabs button").allInnerTexts(),
-		groups.map(([name]) => name),
+		await sections.getByRole("button").allInnerTexts(),
+		groups.slice(2).map(([name]) => name),
 	);
 	for (const [name, count, label] of groups) {
 		const tab = p.getByRole("button", { name, exact: true });
 		await tab.click();
 		assert.equal(await tab.getAttribute("aria-pressed"), "true");
+		assert.equal(await p.locator('.tabs [aria-pressed="true"]').count(), 1);
 		assert.equal(await rows.count(), count);
 		const values = await rows
 			.filter({ has: p.getByText(label, { exact: true }) })
@@ -133,6 +141,19 @@ test("Six specification tabs include matching values and comparable weights", as
 	}
 	await p.locator(".tabs button").first().click();
 	assert.equal(await rows.count(), 9);
+});
+test("Overview and section controls fit without horizontal scrolling", async (t) => {
+	const p = await visit(t, 390);
+	for (const width of [320, 375, 390, 680, 760, 761, 880, 881, 1051, 1280]) {
+		await p.setViewportSize({ width, height: 820 });
+		const tabs = p.locator(".tabs");
+		assert.ok(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth));
+		const [overview, sections] = await tabs
+			.locator("fieldset")
+			.evaluateAll((nodes) => nodes.map((el) => el.getBoundingClientRect()));
+		if (width <= 760) assert.ok(overview.bottom < sections.top);
+		else assert.ok(overview.right < sections.left);
+	}
 });
 test("Advantages show the correct model and margin, without ranking ties or missing data", async (t) => {
 	const p = await visit(t, 390);
