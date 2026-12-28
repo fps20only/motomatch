@@ -40,7 +40,8 @@ export function useGallery() {
 		"сзади слева",
 	];
 	// Coordinates in the original photograph scaled to a width of 1000 units.
-	// x = centre between wheels (profile) or centre of the near tyre (other views).
+	// x = midpoint between axles in profile, tread centre head-on, or the
+	// outward edge of the near tyre in three-quarter views (excluding the fender).
 	// Reference lengths are comparable within a view:
 	// axle spacing per metre in profile, height per metre head-on, projected near wheel
 	// height in three-quarter views. Only uniform scaling and translation are needed.
@@ -68,29 +69,37 @@ export function useGallery() {
 	const layout: Shot[][] = [
 		[
 			[483.5, 635, 123, 90, 918, 552.5 / 1.405],
-			[278.5, 718, 71, 160, 875, 310],
+			[160.55, 718, 71, 160, 875, 310],
 			headOn(vogeHeight, 506, 737.5, 92, 291, 728),
-			[721.5, 706, 55, 126, 841, 310],
+			[840.63, 706, 55, 126, 841, 310],
 			[523, 636, 129, 84, 921, 555.5 / 1.405],
-			[277.5, 733, 72, 114, 836, 322],
+			[156.64, 733, 72, 114, 836, 322],
 			headOn(vogeHeight, 505, 743, 71, 296, 705),
-			[708, 704.5, 76, 160, 873, 319],
+			[834.77, 704.5, 76, 160, 873, 319],
 		],
 		[
 			[499.5, 530.5, 137, 191, 809, 430 / 1.4],
-			[343, 545.5, 121, 278, 722, 200],
+			[278.52, 545.5, 121, 278, 722, 200],
 			headOn(cfHeight, 497.5, 552, 115, 351, 649),
-			[666.5, 545, 122, 265, 736, 200],
+			[734.77, 545, 122, 265, 736, 200],
 			[500, 529, 137, 194, 805, 425 / 1.4],
-			[355, 540.5, 126, 284, 716, 205],
+			[284.77, 540.5, 126, 284, 716, 205],
 			headOn(cfHeight, 500, 544, 122.5, 365, 635),
-			[664.5, 539.5, 127, 268, 732, 205],
+			[731.25, 539.5, 127, 268, 732, 205],
 		],
 	];
+	// Centre the combined silhouettes about a shared tyre edge. Express the
+	// offset in wheel heights so both photos move by the same screen distance.
+	const offsets = at(layout, 0).map((_, a) => {
+		if (a % 2 === 0) return 0;
+		const shots = layout.map((views) => at(views, a));
+		const left = Math.min(...shots.map(([x, , , l, , ref]) => (l - x) / ref));
+		const right = Math.max(...shots.map(([x, , , , r, ref]) => (r - x) / ref));
+		return (left + right) / 2;
+	});
 	function centre(shot: Shot, a: number) {
 		const [x, , , , , ref] = shot;
-		if (a % 2 === 0) return x;
-		return x + (a % 4 === 1 ? 1 : -1) * 0.72 * ref;
+		return x + at(offsets, a) * ref;
 	}
 	// Fit both photographs together, even when only one selector is moving.
 	function sharedScale(a: number, w: number, h: number, thumb: boolean) {
@@ -200,12 +209,14 @@ export function useGallery() {
 			const anchor = nearLeft ? 0.175 : 0.825;
 			shadow.style.setProperty("--origin", `${100 * anchor}%`);
 			// The two shadow lobes are 65% of the shade width apart.
+			const contact = [0, 278.5, 0, 721.5, 0, 277.5, 0, 708];
 			const span = [0, 462, 0, 461, 0, 457, 0, 453];
 			const size =
 				a % 2
 					? (at(span, a) * unit) / 0.65
 					: (right - left) * unit * (a % 4 === 2 ? 0.8 : 0.98);
-			const offset = a % 2 ? (shot[0] - mid) * unit - size * anchor : -size / 2;
+			const offset =
+				a % 2 ? (at(contact, a) - mid) * unit - size * anchor : -size / 2;
 			shadow.style.width = `${size}px`;
 			shadow.style.left = `${w / 2 + offset}px`;
 		}

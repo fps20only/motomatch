@@ -464,6 +464,48 @@ test("Monochrome is reversible at every angle and independent of zoom, split and
 	}
 });
 
+test("Three-quarter views align the outer edges of the near tyres", async (t) => {
+	const p = await visit(t);
+	// Outer tread x, contact y and projected wheel height in the original photos.
+	const pairs = [
+		[1, [411, 1838, 794], [713, 1396, 512]],
+		[3, [2152, 1807, 794], [1881, 1395, 512]],
+		[5, [401, 1876, 824], [729, 1384, 525]],
+		[7, [2137, 1804, 817], [1872, 1381, 525]],
+	];
+	for (const width of [390, 1440]) {
+		await p.setViewportSize({ width, height: 900 });
+		for (const mode of ["pair", "wipe", "blend"]) {
+			await p.locator(`[data-mode="${mode}"]`).click();
+			for (const [angle, ...points] of pairs) {
+				await p.locator(".shot").nth(angle).click();
+				const [v, c] = await p.locator(".frame img").evaluateAll(
+					async (images, marks) =>
+						Promise.all(
+							images.map(async (img, i) => {
+								await img.decode();
+								const [x, y, height] = marks[i];
+								const photo = img.getBoundingClientRect();
+								const cell = img.closest(".cell").getBoundingClientRect();
+								const unit = photo.width / img.naturalWidth;
+								return {
+									edge: photo.x - cell.x + x * unit,
+									ground: photo.y + y * unit,
+									height: height * unit,
+								};
+							}),
+						),
+					points,
+				);
+				const context = JSON.stringify({ width, mode, angle, v, c });
+				assert.ok(Math.abs(v.edge - c.edge) < 0.1, context);
+				assert.ok(Math.abs(v.ground - c.ground) < 0.5, context);
+				assert.ok(Math.abs(v.height - c.height) < 0.5, context);
+			}
+		}
+	}
+});
+
 test("Front and rear tyres stay centred at the height-based scale", async (t) => {
 	const p = await visit(t);
 	for (const width of [1250, 390]) {
