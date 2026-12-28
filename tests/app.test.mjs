@@ -1,0 +1,532 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { after, before, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+
+let browser;
+const url = pathToFileURL("outputs/MotoMatch.html").href;
+before(async () => {
+	browser = await chromium.launch(
+		existsSync(chromium.executablePath()) ? {} : { channel: "chrome" },
+	);
+});
+after(async () => await browser.close());
+async function visit(t, width = 1280) {
+	const page = await browser.newPage({
+		viewport: { width, height: 860 },
+		isMobile: width < 600,
+		hasTouch: width < 600,
+		reducedMotion: "reduce",
+		offline: true,
+	});
+	const issues = [];
+	page.on("pageerror", (e) => issues.push(e.message));
+	page.on("request", (r) => {
+		if (/^https?:/.test(r.url())) issues.push(r.url());
+	});
+	t.after(async () => {
+		await page.close();
+		assert.deepEqual(issues, []);
+	});
+	page.setDefaultTimeout(3000);
+	await page.goto(url);
+	await page.locator(".shot").first().waitFor();
+	return page;
+}
+const angles = (p) =>
+	p
+		.locator(".frame img")
+		.evaluateAll((nodes) => nodes.map((i) => Number(i.dataset.index)));
+async function drag(p, x1, x2) {
+	const r = await p.locator("#stage").boundingBox();
+	const mid = r.y + r.height / 2;
+	await p.mouse.move(x1 * r.width, mid);
+	await p.mouse.down();
+	await p.mouse.move(x2 * r.width, mid, { steps: 10 });
+	await p.mouse.up();
+}
+test("All angle pairs load offline, rotate independently and relink", async (t) => {
+	const p = await visit(t);
+	for (let i = 0; i < 8; i++) {
+		await p.locator(".shot").nth(i).click();
+		await p
+			.locator(".frame img")
+			.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
+		assert.deepEqual(await angles(p), [i, i]);
+	}
+	await p.locator(".rail .round").last().click();
+	assert.deepEqual(await angles(p), [0, 0]);
+	await drag(p, 0.36, 0.27);
+	assert.deepEqual(await angles(p), [1, 1]);
+	await p.locator(".tools label").click();
+	await p.locator(".rail").last().locator(".shot").nth(5).click();
+	assert.deepEqual(await angles(p), [1, 5]);
+	await p.locator(".tools label").click();
+	assert.deepEqual(await angles(p), [1, 1]);
+	await p.keyboard.press("ArrowRight");
+	assert.deepEqual(await angles(p), [2, 2]);
+});
+test("Wipe position, zoom, panning, overlay, reset and expanded view", async (t) => {
+	const p = await visit(t);
+	await p.locator("[data-mode=wipe]").click();
+	await drag(p, 0.5, 0.75);
+	assert.equal(await p.locator(".wipeRange").inputValue(), "75");
+	await p.locator(".wipeRange").press("ArrowLeft");
+	assert.equal(await p.locator(".wipeRange").inputValue(), "74");
+	await p.locator("#magnify").click();
+	await drag(p, 0.3, 0.43);
+	assert.equal(await p.locator(".wipeRange").inputValue(), "74");
+	assert.match(await p.locator("#stage").getAttribute("style"), /--dx: 13/);
+	await p.locator("[data-mode=blend]").click();
+	await p.locator(".opacity input").press("End");
+	assert.equal(
+		await p
+			.locator(".cell")
+			.first()
+			.evaluate((n) => n.style.opacity),
+		"0",
+	);
+	await p.locator("#full").click();
+	assert.equal(await p.locator("body").getAttribute("class"), "focus");
+	await p.keyboard.press("Escape");
+	assert.equal(await p.locator("#specs").evaluate((e) => e.inert), false);
+	await p.locator("#reset").click();
+	assert.equal(
+		await p.locator(".modes [aria-pressed=true]").innerText(),
+		"Рядом",
+	);
+});
+test("Comparison table uses matching mass, filters identical values in all groups", async (t) => {
+	const p = await visit(t);
+	const rows = p.locator("tbody tr:visible");
+	const weight = rows.filter({ hasText: "Снаряжённая масса" });
+	assert.deepEqual(await weight.locator(".value").allTextContents(), [
+		"188 кг",
+		"189 кг",
+	]);
+	await p.locator(".specHead label").click();
+	for (const tab of await p.locator(".tabs button").all()) {
+		await tab.click();
+		assert.ok((await rows.count()) > 0);
+		for (const row of await rows.all()) {
+			const [a, b] = await row.locator(".value").allTextContents();
+			assert.notEqual(a, b);
+		}
+	}
+	await p.locator(".tabs button").first().click();
+	assert.equal(await rows.filter({ hasText: "Высота седла" }).count(), 0);
+});
+test("Advantages show the correct model and margin, without ranking ties or missing data", async (t) => {
+	const p = await visit(t, 390);
+	const wins = p.locator("tbody .advantage:visible");
+	assert.equal(await wins.count(), 4);
+	for (const text of [
+		"Мощность",
+		"Высота седла",
+		"Цилиндры",
+		"Рабочий объём",
+	]) {
+		assert.equal(
+			await p
+				.locator("tr")
+				.filter({ hasText: text })
+				.locator(".advantage")
+				.count(),
+			0,
+		);
+	}
+	await p.getByRole("button", { name: "Преимущества" }).click();
+	assert.equal(await p.locator("tbody tr:visible").count(), 5);
+	assert.equal(await p.locator("#diff").isVisible(), false);
+	for (const [name, side, gap] of [
+		["Крутящий момент", "v", "+11 Н·м"],
+		["Топливный бак", "v", "+1,5 л"],
+		["Снаряжённая масса", "v", "Легче на 1 кг"],
+		["Дорожный просвет", "c", "+5 мм"],
+		["Диагональ дисплея", "v", "+2″"],
+	]) {
+		const row = p.locator("tbody tr:visible").filter({ hasText: name });
+		assert.equal(await row.locator(".advantage").count(), 1);
+		assert.ok(
+			(await row.locator(`td.${side} .advantage`).textContent()).endsWith(gap),
+		);
+	}
+	for (const width of [320, 375, 680, 768, 1024, 1440]) {
+		await p.setViewportSize({ width, height: 900 });
+		assert.ok(
+			await wins.evaluateAll((nodes) =>
+				nodes.every(
+					(n) =>
+						n.getBoundingClientRect().right <=
+						n.closest("td").getBoundingClientRect().right,
+				),
+			),
+		);
+	}
+	await p.getByRole("button", { name: "Оснащение" }).click();
+	assert.equal(await wins.count(), 1);
+	assert.equal(await p.locator("#diff").isVisible(), true);
+});
+test("Header keeps navigation without sharing controls on desktop and mobile", async (t) => {
+	const p = await visit(t);
+	for (const width of [1440, 390, 320]) {
+		await p.setViewportSize({ width, height: 820 });
+		assert.equal(await p.locator("header button,dialog").count(), 0);
+		const brand = p.locator("header .brand");
+		const link = p.locator('header a[href="#specs"]');
+		const logo = await brand.boundingBox();
+		const nav = await link.boundingBox();
+		assert.ok(logo.x + logo.width < nav.x && nav.x + nav.width <= width);
+		await link.click();
+		assert.ok(p.url().endsWith("#specs"));
+		await brand.click();
+		assert.ok(p.url().endsWith("#compare"));
+	}
+});
+test("Offline footer keeps both links accessible on narrow and wide screens", async (t) => {
+	const p = await visit(t);
+	const repo = p.getByRole("link", { name: "Код на GitHub" });
+	assert.equal(
+		await repo.getAttribute("href"),
+		"https://github.com/fps20only/motomatch",
+	);
+	assert.equal(await repo.getAttribute("target"), "_blank");
+	assert.equal(await repo.getAttribute("rel"), "noopener");
+	const back = p.getByRole("link", { name: "К сравнению" });
+	for (const width of [320, 390, 1440]) {
+		await p.setViewportSize({ width, height: 820 });
+		await repo.scrollIntoViewIfNeeded();
+		const left = await back.boundingBox();
+		const right = await repo.boundingBox();
+		assert.ok(left.x >= 0 && left.x + left.width < right.x);
+		assert.ok(right.x + right.width <= width && right.height >= 44);
+	}
+	await back.click();
+	assert.ok(p.url().endsWith("#compare"));
+});
+test("Small screen touch, separate selectors and layout across breakpoints", async (t) => {
+	const p = await visit(t, 390);
+	await p.locator(".tools label").tap();
+	await p.locator(".rail").last().locator(".shot").nth(3).tap();
+	assert.deepEqual(await angles(p), [0, 3]);
+	await p.locator("[data-mode=wipe]").tap();
+	await p.locator("#stage").tap({ position: { x: 115, y: 140 } });
+	assert.equal(await p.locator(".wipeRange").inputValue(), "29");
+	for (const width of [
+		320, 375, 430, 680, 690, 768, 801, 960, 1024, 1100, 1440,
+	]) {
+		await p.setViewportSize({ width, height: 820 });
+		assert.equal(
+			await p.evaluate(() => document.documentElement.scrollWidth),
+			width,
+			`overflow at ${width}`,
+		);
+	}
+});
+test("Monochrome is reversible at every angle and independent of zoom, split and sync", async (t) => {
+	const p = await visit(t);
+	const mode = async (on) => {
+		assert.equal(
+			await p.locator("#mono").getAttribute("aria-pressed"),
+			String(on),
+		);
+		assert.equal(
+			await p.locator("#color").getAttribute("aria-pressed"),
+			String(!on),
+		);
+		assert.ok(
+			await p
+				.locator(".studio,.rail,.head,#specs,#sources")
+				.evaluateAll((nodes) =>
+					nodes.every((el) => getComputedStyle(el).filter === "none"),
+				),
+		);
+		assert.deepEqual(
+			await p
+				.locator("h1 .bikeName")
+				.evaluateAll((nodes) =>
+					nodes.map((el) => getComputedStyle(el, "::before").backgroundColor),
+				),
+			["rgb(255, 204, 0)", "rgb(0, 172, 217)"],
+		);
+		assert.equal(
+			await p.locator(".brand svg").evaluate((el) => getComputedStyle(el).fill),
+			"rgb(36, 91, 244)",
+		);
+		const filters = await p
+			.locator(".frame")
+			.evaluateAll((nodes) => nodes.map((el) => getComputedStyle(el).filter));
+		assert.deepEqual(
+			filters,
+			on ? ['url("#pearl")', 'url("#graphite")'] : ["none", "none"],
+		);
+		assert.equal(await p.locator(".frame .cover:visible").count(), on ? 2 : 0);
+		assert.ok(
+			await p
+				.locator(".cover use")
+				.evaluateAll((nodes) =>
+					nodes.every((el) =>
+						document
+							.querySelector(el.getAttribute("href"))
+							?.querySelector("path"),
+					),
+				),
+		);
+	};
+	await mode(false);
+	await p.locator("#mono").click();
+	await mode(true);
+	await p.locator(".tools label").click();
+	await p.locator(".shot").nth(2).click();
+	await p.locator(".rail").last().locator(".shot").nth(5).click();
+	await p.locator("[data-mode=wipe]").click();
+	await drag(p, 0.5, 0.61);
+	await p.locator("#magnify").click();
+	await p.locator("#full").click();
+	for (const on of [false, true]) {
+		await p.locator(on ? "#mono" : "#color").click();
+		await mode(on);
+		assert.deepEqual(await angles(p), [2, 5]);
+		assert.equal(await p.locator(".wipeRange").inputValue(), "61");
+		assert.equal(await p.locator(".studio.zoomed").count(), 1);
+		assert.equal(await p.locator("body.focus").count(), 1);
+	}
+	await p.locator("#full").click();
+	await p.locator("#reset").click();
+	for (let n = 0; n < 8; n++) {
+		await p.locator(".shot").nth(n).click();
+		await p.locator("#color").click();
+		await mode(false);
+		await p.locator("#mono").click();
+		await mode(true);
+		assert.deepEqual(await angles(p), [n, n]);
+		assert.deepEqual(
+			await p
+				.locator(".frame .cover use")
+				.evaluateAll((nodes) => nodes.map((el) => el.getAttribute("href"))),
+			[`#cover-0-${n}`, `#cover-1-${n}`],
+		);
+	}
+	for (const width of [320, 375, 390, 680, 704, 980, 1001, 1024, 1440]) {
+		await p.setViewportSize({ width, height: 820 });
+		const sync = await p.locator(".tools label").boundingBox();
+		const tones = await p.locator(".tones").boundingBox();
+		const modes = await p.locator(".modes").boundingBox();
+		assert.ok(
+			sync.x + sync.width <= tones.x &&
+				(modes.y + modes.height <= tones.y || modes.x + modes.width <= tones.x),
+			`controls overlap at ${width}`,
+		);
+	}
+});
+
+test("Front and rear tyres match in width and stay centred on both screens", async (t) => {
+	const p = await visit(t);
+	for (const width of [1250, 390]) {
+		await p.setViewportSize({ width, height: 840 });
+		for (const angle of [2, 6]) {
+			await p.locator(".shot").nth(angle).click();
+			await p.getByRole("button", { name: "По шинам", exact: true }).click();
+			await p
+				.locator(".frame img")
+				.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
+			const png = await p.locator("#stage").screenshot();
+			const [a, b] = await p.evaluate(
+				async ({ src, angle }) => {
+					const img = new Image();
+					img.src = src;
+					await img.decode();
+					const canvas = document.createElement("canvas");
+					canvas.width = img.width;
+					canvas.height = img.height;
+					const ctx = canvas.getContext("2d");
+					ctx.drawImage(img, 0, 0);
+					// Scan the full tread below the fork or swingarm, away from the contact patch.
+					const y = Math.round(img.height * (angle === 2 ? 0.872 : 0.838));
+					const row = ctx.getImageData(0, y, img.width, 1).data;
+					return [0.25, 0.75].map((fraction) => {
+						const x = Math.floor(img.width * fraction);
+						let left = x,
+							right = x;
+						while (left > 0 && row[left * 4] < 118) left--;
+						while (right < img.width && row[right * 4] < 118) right++;
+						return { size: right - left - 1, offset: (right + left) / 2 - x };
+					});
+				},
+				{ src: `data:image/png;base64,${png.toString("base64")}`, angle },
+			);
+			assert.ok(a.size > 8 && b.size > 8);
+			assert.ok(
+				Math.abs(a.size - b.size) <= 1,
+				JSON.stringify({ width, angle, a, b }),
+			);
+			assert.ok(Math.abs(a.offset) <= 1 && Math.abs(b.offset) <= 1);
+		}
+	}
+});
+
+// Check the catalogue photos themselves. A clip or a CSS rotation cannot fix a
+// failed alignment between the tyre and the middle of the handlebars.
+test("All 675NK photos keep their natural geometry and the steering is upright", async (t) => {
+	const page = await visit(t);
+	for (let angle = 0; angle < 8; angle++) {
+		await page.locator(".shot").nth(angle).click();
+		const cf = page.locator(".frame img").last();
+		const info = await cf.evaluate(async (img, angle) => {
+			await img.decode();
+			const style = getComputedStyle(img);
+			const { naturalWidth: w, naturalHeight: h } = img;
+			const drift = [];
+			if (angle === 2 || angle === 6) {
+				const canvas = document.createElement("canvas");
+				canvas.width = w;
+				canvas.height = h;
+				const ctx = canvas.getContext("2d");
+				ctx.drawImage(img, 0, 0);
+				// Midpoints of the bar ends and of the unobstructed tyre tread.
+				const centre = (from, to) => {
+					const pixels = ctx.getImageData(0, from, w, to - from).data;
+					let left = w,
+						right = 0;
+					for (let i = 0; i < pixels.length; i += 4) {
+						if (pixels[i] > 95) continue;
+						const x = (i / 4) % w;
+						left = Math.min(left, x);
+						right = Math.max(right, x);
+					}
+					return { mid: (left + right) / 2, span: right - left };
+				};
+				const bar = centre(433, 512),
+					tyre = centre(1210, 1320);
+				drift.push(
+					bar.span / w,
+					tyre.span / w,
+					Math.abs(bar.mid - tyre.mid) / w,
+				);
+			}
+			return {
+				w,
+				h,
+				transform: style.transform,
+				clip: style.clipPath,
+				ratio: parseFloat(style.width) / parseFloat(style.height),
+				drift,
+			};
+		}, angle);
+		assert.deepEqual([info.w, info.h], [2560, 1707]);
+		assert.equal(info.transform, "none");
+		assert.equal(info.clip, "none");
+		assert.ok(Math.abs(info.ratio - info.w / info.h) < 0.001);
+		if (info.drift.length) {
+			const [bar, tyre, offset] = info.drift;
+			assert.ok(bar > 0.22 && tyre > 0.035);
+			assert.ok(offset < 0.01, JSON.stringify(info));
+		}
+		await page.locator("#color").click();
+		assert.equal(
+			await cf.evaluate((img) => getComputedStyle(img).transform),
+			"none",
+		);
+		await page.locator("#mono").click();
+	}
+});
+
+test("Head-on views default to catalogue height with a shared ground line", async (t) => {
+	const p = await visit(t);
+	const picker = p.locator("#scalePicker");
+	const height = picker.locator('[data-scale="height"]');
+	assert.equal(await picker.isVisible(), false);
+	for (const width of [1250, 390]) {
+		await p.setViewportSize({ width, height: 840 });
+		for (const mode of ["pair", "wipe", "blend"]) {
+			await p.locator(`[data-mode="${mode}"]`).click();
+			for (const angle of [2, 6]) {
+				await p.locator(".shot").nth(angle).click();
+				assert.equal(await height.isVisible(), true);
+				assert.equal(await height.getAttribute("aria-pressed"), "true");
+				const [v, c] = await p.locator(".frame img").evaluateAll(
+					async (nodes, a) =>
+						Promise.all(
+							nodes.map(async (n, b) => {
+								await n.decode();
+								// Independent landmarks (mirror edge, tyre contact), native pixels.
+								const [top, bottom] = (
+									a === 2
+										? [
+												[236, 1888],
+												[295, 1413],
+											]
+										: [
+												[182, 1902],
+												[314, 1393],
+											]
+								)[b];
+								const rect = n.getBoundingClientRect();
+								const unit = rect.height / n.naturalHeight;
+								return {
+									height: (bottom - top) * unit,
+									ground: rect.y + bottom * unit,
+									stretch: Math.abs(rect.width / n.naturalWidth - unit),
+								};
+							}),
+						),
+					angle,
+				);
+				assert.ok(Math.abs((v.height * 1155) / 1160 - c.height) < 0.6);
+				assert.ok(Math.abs(v.ground - c.ground) < 0.25);
+				assert.ok(v.stretch < 0.0001 && c.stretch < 0.0001);
+			}
+		}
+	}
+	await picker.locator('[data-scale="tyres"]').click();
+	await p.locator(".shot").nth(4).click();
+	assert.equal(await picker.isVisible(), false);
+	await p.locator("#reset").click();
+	await p.locator(".shot").nth(2).click();
+	assert.equal(await height.getAttribute("aria-pressed"), "true");
+});
+
+test("Only monochrome neutralises the 675NK headlight trim and front fender", async (t) => {
+	const p = await visit(t, 1440);
+	for (const [angle, x, y] of [
+		[0, 321, 278],
+		[2, 509, 342],
+	]) {
+		await p.locator(".shot").nth(angle).click();
+		const cf = p.locator(".frame img").last();
+		await cf.evaluate((img) => img.decode());
+		const box = await cf.boundingBox();
+		const sample = async () => {
+			const png = await p.screenshot({
+				clip: {
+					x: Math.round(box.x + (x * box.width) / 1024) - 2,
+					y: Math.round(box.y + (y * box.width) / 1024) - 2,
+					width: 4,
+					height: 4,
+				},
+			});
+			return p.evaluate(
+				async (src) => {
+					const img = new Image();
+					img.src = src;
+					await img.decode();
+					const ctx = document.createElement("canvas").getContext("2d");
+					ctx.drawImage(img, 0, 0);
+					const data = ctx.getImageData(0, 0, 4, 4).data;
+					let tint = 0;
+					for (let i = 0; i < data.length; i += 4)
+						tint += data[i + 2] - data[i];
+					return tint / 16;
+				},
+				`data:image/png;base64,${png.toString("base64")}`,
+			);
+		};
+		const original = await sample();
+		assert.ok(original > 12);
+		await p.locator("#mono").click();
+		assert.ok(Math.abs(await sample()) <= 5);
+		await p.locator("#color").click();
+		assert.equal(await sample(), original);
+	}
+});

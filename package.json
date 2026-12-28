@@ -1,0 +1,20 @@
+{
+	"name": "motomatch",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"check": "biome check --error-on-warnings src tests build.mjs && tsc --noEmit && node build.mjs && node --test tests/*.test.mjs",
+		"build": "node build.mjs"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.12",
+		"@fontsource-variable/inter": "6.0.1",
+		"@fontsource/barlow-semi-condensed": "6.0.1",
+		"playwright": "1.66.1",
+		"typescript": "7.1.2"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/fps20only/motomatch.git"
+	}
+}
