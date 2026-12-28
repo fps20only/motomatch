@@ -290,36 +290,33 @@ test("Header keeps navigation without sharing controls on desktop and mobile", a
 		assert.ok(p.url().endsWith("#compare"));
 	}
 });
-test("Comparison requests open an email draft or a direct Telegram contact", async (t) => {
+test("Comparison requests go directly to Telegram only", async (t) => {
 	const p = await visit(t);
 	const request = p.getByRole("region", {
 		name: "Какие мотоциклы сравнить дальше?",
 	});
 	assert.match(await request.innerText(), /За чашку кофе/);
-	const email = request.getByRole("link", { name: "vlad.fps20@gmail.com" });
-	const mailto = new URL(await email.getAttribute("href"));
-	assert.equal(mailto.protocol, "mailto:");
-	assert.equal(mailto.pathname, "vlad.fps20@gmail.com");
-	assert.match(mailto.searchParams.get("subject"), /MotoMatch/);
-	assert.match(mailto.searchParams.get("body"), /1\.\s+2\./);
+	assert.match(await request.innerText(), /в личке/);
+	assert.equal(await request.getByRole("link").count(), 1);
+	assert.equal(await p.locator('a[href^="mailto:"]').count(), 0);
 	const telegram = request.getByRole("link", { name: "Telegram @fps20only" });
 	assert.equal(await telegram.getAttribute("href"), "https://t.me/fps20only");
 	assert.equal(await telegram.getAttribute("rel"), "noopener");
-	for (const width of [320, 390, 581, 768, 961, 1280, 1920]) {
+	for (const width of [320, 390, 581, 760, 761, 768, 961, 1280, 1920]) {
 		await p.setViewportSize({ width, height: 820 });
 		await request.scrollIntoViewIfNeeded();
 		const box = await request.boundingBox();
 		const column = await p.locator("#sources").boundingBox();
 		const title = await request.getByRole("heading").boundingBox();
-		const mail = await email.boundingBox();
+		const copy = await request.locator("p").boundingBox();
 		const chat = await telegram.boundingBox();
 		assert.ok(box.x >= 0 && box.x + box.width <= width);
 		assert.ok(box.x < column.x && box.width > column.width);
 		assert.ok(Math.abs(title.x - column.x) < 1);
 		assert.ok(Math.abs(chat.x + chat.width - (column.x + column.width)) < 1);
-		assert.ok(mail.x >= box.x && chat.x + chat.width <= box.x + box.width);
-		assert.ok(mail.height >= 44 && chat.height >= 44);
-		assert.ok(mail.x + mail.width < chat.x || mail.y + mail.height < chat.y);
+		assert.ok(chat.x >= box.x && chat.x + chat.width <= box.x + box.width);
+		assert.ok(chat.height >= 44);
+		assert.ok(copy.x + copy.width < chat.x || copy.y + copy.height < chat.y);
 	}
 });
 test("Offline footer keeps both links accessible on narrow and wide screens", async (t) => {
