@@ -33,7 +33,6 @@ const {
 const titles = names.map(
 	(name) => name.charAt(0).toUpperCase() + name.slice(1),
 );
-const suffix = (b: number) => (state.linked ? "" : ` ${at(bikes, b).name}`);
 const zoomTitle = computed(() => (zoomed.value ? "Отдалить" : "Приблизить"));
 const viewTitle = computed(() =>
 	wide.value ? "Выйти из полноэкранного режима" : "На весь экран",
@@ -47,14 +46,27 @@ const viewTitle = computed(() =>
 	>
 		<div class="studio" :class="{ merged: state.mode !== 'pair', zoomed }">
 			<div class="tools wrap">
-				<label class="toggle" title="Поворачивать оба мотоцикла вместе"
-					><input
-						id="sync"
-						type="checkbox"
-						v-model="state.linked"
-						@change="setZoom(false)"
-					><span></span>Синхронно</label
-				>
+				<fieldset class="tones segments" aria-label="Цвет фотографий">
+					<button
+						type="button"
+						id="mono"
+						:aria-pressed="mono"
+						@click="mono = true"
+						aria-label="Чёрно-белая окраска без маркировки"
+						title="Чёрно-белая окраска без маркировки"
+					>
+						Ч/Б
+					</button>
+					<button
+						type="button"
+						id="color"
+						:aria-pressed="!mono"
+						@click="mono = false"
+						title="Заводская окраска"
+					>
+						Цвет
+					</button>
+				</fieldset>
 				<fieldset class="modes" aria-label="Режим сравнения">
 					<button
 						type="button"
@@ -91,27 +103,6 @@ const viewTitle = computed(() =>
 					</button>
 				</fieldset>
 				<div class="actions">
-					<fieldset class="tones segments" aria-label="Цвет фотографий">
-						<button
-							type="button"
-							id="mono"
-							:aria-pressed="mono"
-							@click="mono = true"
-							aria-label="Чёрно-белая окраска без маркировки"
-							title="Чёрно-белая окраска без маркировки"
-						>
-							Ч/Б
-						</button>
-						<button
-							type="button"
-							id="color"
-							:aria-pressed="!mono"
-							@click="mono = false"
-							title="Заводская окраска"
-						>
-							Цвет
-						</button>
-					</fieldset>
 					<button
 						type="button"
 						class="round"
@@ -193,9 +184,9 @@ const viewTitle = computed(() =>
 								:width="bike.gallery.width"
 								:height="bike.gallery.height"
 								fetchpriority="high"
-								:src="at(at(images.photos, b), at(state.angles, b))"
-								:alt="`${bike.name}, вид ${names[at(state.angles, b)]}`"
-								:data-index="at(state.angles, b)"
+								:src="at(at(images.photos, b), state.angle)"
+								:alt="`${bike.name}, вид ${names[state.angle]}`"
+								:data-index="state.angle"
 							>
 						</div>
 					</div>
@@ -254,67 +245,53 @@ const viewTitle = computed(() =>
 			</div>
 		</div>
 		<div id="rails" class="wrap">
-			<template v-if="mounted">
-				<div v-for="b in state.linked ? [0] : [0, 1]" :key="b" class="rail">
-					<strong
-						v-if="!state.linked"
-						class="bikeName"
-						:style="{ '--accent': at(bikes, b).accent }"
-						>{{
-							at(bikes, b).model
-						}}</strong
-					>
+			<div v-if="mounted" class="rail">
+				<button
+					type="button"
+					class="round"
+					aria-label="Предыдущий ракурс"
+					@click="choose(state.angle - 1)"
+				>
+					<svg aria-hidden="true"><use href="#prev" /></svg>
+				</button>
+				<fieldset class="strip" aria-label="Общий ракурс">
 					<button
 						type="button"
-						class="round"
-						:aria-label="`Предыдущий ракурс${suffix(b)}`"
-						@click="choose(b, at(state.angles, b) - 1)"
+						v-for="(label, a) in labels"
+						:key="a"
+						class="shot"
+						:title="titles[a]"
+						:aria-label="titles[a]"
+						:aria-pressed="state.angle === a"
+						@click="choose(a)"
 					>
-						<svg aria-hidden="true"><use href="#prev" /></svg>
+						<span class="thumb"
+							><img
+								draggable="false"
+								alt=""
+								:data-filter="bikes[0].gallery.filter"
+								:data-a="a"
+								decoding="async"
+								fetchpriority="low"
+								v-bind="at(images.thumbs, a)"
+							></span
+						>{{ label }}
 					</button>
-					<fieldset
-						class="strip"
-						:aria-label="state.linked ? 'Общий ракурс' : at(bikes, b).name"
-					>
-						<button
-							type="button"
-							v-for="(label, a) in labels"
-							:key="a"
-							class="shot"
-							:title="titles[a]"
-							:aria-label="titles[a] + suffix(b)"
-							:aria-pressed="at(state.angles, b) === a"
-							@click="choose(b, a)"
-						>
-							<span class="thumb"
-								><img
-									draggable="false"
-									alt=""
-									:data-b="b"
-									:data-filter="at(bikes, b).gallery.filter"
-									:data-a="a"
-									decoding="async"
-									fetchpriority="low"
-									v-bind="at(at(images.thumbs, b), a)"
-								></span
-							>{{ label }}
-						</button>
-					</fieldset>
-					<button
-						type="button"
-						class="round"
-						:aria-label="`Следующий ракурс${suffix(b)}`"
-						@click="choose(b, at(state.angles, b) + 1)"
-					>
-						<svg aria-hidden="true"><use href="#next" /></svg>
-					</button>
-				</div>
-			</template>
+				</fieldset>
+				<button
+					type="button"
+					class="round"
+					aria-label="Следующий ракурс"
+					@click="choose(state.angle + 1)"
+				>
+					<svg aria-hidden="true"><use href="#next" /></svg>
+				</button>
+			</div>
 		</div>
 		<div class="sr" id="status" role="status">
 			{{
 				bikes
-					.map((bike, b) => `${bike.name}, вид ${names[at(state.angles, b)]}`)
+					.map((bike) => `${bike.name}, вид ${names[state.angle]}`)
 					.join(". ")
 			}}
 		</div>

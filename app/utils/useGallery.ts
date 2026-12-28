@@ -57,15 +57,13 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	type Mode = "pair" | "wipe" | "blend";
 	type Config = {
 		mode: Mode;
-		angles: [number, number];
-		linked: boolean;
+		angle: number;
 		cut: number;
 		fade: number;
 	};
 	const defaults = (): Config => ({
 		mode: "pair",
-		angles: [0, 0],
-		linked: true,
+		angle: 0,
 		cut: 50,
 		fade: 50,
 	});
@@ -173,29 +171,24 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		const photos = all<HTMLImageElement>(".frame img");
 		const width = at(cells, 0).clientWidth;
 		const height = stage.clientHeight;
-		// One physical scale, including independently selected angles.
-		const metre = Math.min(
-			...state.angles.map((a) => sharedScale(a, width, height, false)),
-		);
+		const metre = sharedScale(state.angle, width, height, false);
 		photos.forEach((img, b) => {
-			position(img, b, at(state.angles, b), width, height, metre);
+			position(img, b, state.angle, width, height, metre);
 		});
 		for (const thumb of all<HTMLImageElement>(".thumb img")) {
 			const box = thumb.parentElement;
 			if (box)
 				position(
 					thumb,
-					Number(thumb.dataset.b),
+					0,
 					Number(thumb.dataset.a),
 					box.clientWidth,
 					box.clientHeight,
 				);
 		}
 	}
-	function choose(b: number, a: number) {
-		const i = (a + 8) % 8;
-		if (state.linked) state.angles = [i, i];
-		else state.angles[b] = i;
+	function choose(angle: number) {
+		state.angle = ((angle % views.length) + views.length) % views.length;
 	}
 
 	function scrollSelected() {
@@ -235,21 +228,12 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		$("#compare").scrollTop = 0;
 		resize();
 	}
-	watch(
-		() => state.linked,
-		(linked) => {
-			if (linked) state.angles[1] = state.angles[0];
-		},
-	);
 	useUrlState(
 		(params) => {
 			cancelInteraction();
 			const mode = params.get("mode");
-			const first = Math.max(0, views.indexOf(params.get("view") ?? ""));
-			const second = views.indexOf(params.get("view2") ?? "");
 			state.mode = mode === "wipe" || mode === "blend" ? mode : "pair";
-			state.linked = second < 0;
-			state.angles = [first, state.linked ? first : second];
+			state.angle = Math.max(0, views.indexOf(params.get("view") ?? ""));
 			state.cut = percentage(params.get("cut"));
 			state.fade = percentage(params.get("fade"));
 			mono.value = params.get("mono") === "1";
@@ -260,11 +244,12 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		},
 		() => {
 			// Commit one URL per completed drag, never transient hold previews.
-			if (dragging.value) return null;
+			if (!mounted.value || dragging.value) return null;
 			return {
 				mode: state.mode === "pair" ? undefined : state.mode,
-				view: state.angles[0] ? views[state.angles[0]] : undefined,
-				view2: state.linked ? undefined : views[state.angles[1]],
+				view: state.angle ? views[state.angle] : undefined,
+				// Drop the retired second angle from old comparison links.
+				view2: undefined,
 				cut: state.cut === 50 ? undefined : state.cut,
 				fade: state.fade === 50 ? undefined : state.fade,
 				mono: mono.value ? 1 : undefined,
@@ -278,8 +263,8 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	watch(mono, (on) => document.documentElement.classList.toggle("mono", on));
 	const warmed = new Set<string>();
 	watch(
-		[mounted, () => state.angles[0], () => state.angles[1]],
-		async ([ready], _, onCleanup) => {
+		[mounted, () => state.angle],
+		async ([ready, angle], _, onCleanup) => {
 			if (!ready) return;
 			const { connection } = navigator as Navigator & {
 				connection?: { saveData?: boolean; effectiveType?: string };
@@ -295,8 +280,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 			const frames = all<HTMLImageElement>(".frame img");
 			await Promise.allSettled(frames.map((img) => img.decode()));
 			if (stale) return;
-			state.angles.forEach((angle, bike) => {
-				const shots = at(images, bike);
+			images.forEach((shots, bike) => {
 				if (at(frames, bike).naturalWidth) warmed.add(at(shots, angle));
 				for (const step of [-1, 1]) {
 					const src = at(shots, (angle + step + shots.length) % shots.length);
@@ -313,7 +297,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		{ flush: "post" },
 	);
 	watch(
-		() => [state.angles[0], state.angles[1], state.linked, state.mode],
+		() => [state.angle, state.mode],
 		() => {
 			resize();
 			scrollSelected();
@@ -324,7 +308,6 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		pointer: number;
 		x: number;
 		y: number;
-		b: number;
 		angle: number;
 		sx: number;
 		sy: number;
@@ -346,7 +329,6 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		if (e.button !== 0 || gesture || heldBy.value) return;
 		const bounds = stage.getBoundingClientRect();
 		const x = e.clientX - bounds.left;
-		const b = Number(x > bounds.width / 2);
 		const nearDivider =
 			state.mode === "wipe" &&
 			Math.abs(x - (bounds.width * state.cut) / 100) < 34;
@@ -360,8 +342,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 			pointer: e.pointerId,
 			x: e.clientX,
 			y: e.clientY,
-			b,
-			angle: at(state.angles, b),
+			angle: state.angle,
 			sx: positionOffset.x,
 			sy: positionOffset.y,
 			action,
@@ -419,8 +400,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 			const step = Math.round(
 				-x / Math.max(58, Math.min(120, $(".cell").clientWidth * 0.19)),
 			);
-			const next = (g.angle + step + 80) % 8;
-			if (next !== state.angles[g.b]) choose(g.b, next);
+			choose(g.angle + step);
 		}
 	}
 	function stopDrag(e?: PointerEvent) {
@@ -479,18 +459,13 @@ export function useGallery(bikes: Pair, images: string[][]) {
 			else if (wide.value) focusView();
 		}
 		if (
-			(!(e.target instanceof HTMLInputElement) || e.target.id === "sync") &&
+			!(e.target instanceof HTMLInputElement) &&
 			!e.altKey &&
 			!e.ctrlKey &&
 			!e.metaKey &&
 			["ArrowRight", "ArrowLeft"].includes(e.key)
 		) {
-			const b =
-				e.target instanceof HTMLElement &&
-				e.target.closest(".rail") === $("#rails").children[1]
-					? 1
-					: 0;
-			choose(b, at(state.angles, b) + (e.key === "ArrowRight" ? 1 : -1));
+			choose(state.angle + (e.key === "ArrowRight" ? 1 : -1));
 			e.preventDefault();
 		}
 	}

@@ -153,53 +153,6 @@ header {
 	position: relative;
 	z-index: 2;
 }
-.toggle {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	font-size: 14px;
-	font-weight: 555;
-	cursor: pointer;
-	position: relative;
-	justify-self: start;
-}
-.toggle input {
-	position: absolute;
-	opacity: 0;
-	width: 1px;
-}
-.toggle span {
-	position: relative;
-	border-radius: 20px;
-	display: inline-block;
-	width: 38px;
-	height: 22px;
-	background: #ced2d9;
-	transition: background-color 0.2s;
-}
-.toggle span:before {
-	content: "";
-	display: block;
-	width: 16px;
-	height: 16px;
-	position: absolute;
-	top: 3px;
-	left: 3px;
-	background: white;
-	border-radius: 50%;
-	box-shadow: 0 1px 3px #0002;
-	transition: transform 0.2s;
-}
-.toggle input:checked + span {
-	background: var(--blue);
-}
-.toggle input:checked + span:before {
-	transform: translateX(16px);
-}
-.toggle input:focus-visible + span {
-	outline: 3px solid #5793ff;
-	outline-offset: 3px;
-}
 .modes {
 	display: flex;
 	align-items: center;
@@ -255,13 +208,12 @@ header {
 	display: block;
 }
 .segments {
-	align-self: center;
+	justify-self: start;
 	display: flex;
 	background: #fff;
 	border: 1px solid #e0e3e8;
 	border-radius: 30px;
 	padding: 3px;
-	margin-right: 6px;
 }
 .segments button {
 	font-size: 13px;
@@ -594,9 +546,6 @@ h1 {
 .rail {
 	gap: clamp(9px, 1.6vw, 28px);
 }
-.rail + .rail {
-	margin-top: 16px;
-}
 .strip {
 	gap: clamp(8px, 1.1vw, 18px);
 }
@@ -631,12 +580,6 @@ h1 {
 .shot[aria-pressed="true"] .thumb {
 	border: 2px solid var(--blue);
 	background: #f1f5ff;
-}
-.rail strong {
-	font: var(--display);
-	font-size: 21px;
-	width: 82px;
-	margin-bottom: 26px;
 }
 #specs,
 #sources {
@@ -947,10 +890,6 @@ body.focus {
 	.modes button {
 		padding: 10px 14px;
 	}
-	.rail strong {
-		width: 59px;
-		font-size: 17px;
-	}
 	.reading {
 		width: 100%;
 	}
@@ -1035,9 +974,6 @@ body.focus {
 	.thumb {
 		width: 9.5vw;
 	}
-	.rail strong {
-		display: none;
-	}
 	.round {
 		height: 35px;
 		width: 35px;
@@ -1060,10 +996,6 @@ body.focus {
 		gap: 4px;
 	}
 
-	.toggle {
-		font-size: 13px;
-		gap: 7px;
-	}
 	th,
 	td {
 		padding: 15px 10px;
@@ -1159,14 +1091,6 @@ body.focus {
 	.rail {
 		display: block;
 	}
-	.rail strong {
-		display: flex;
-		font-size: 16px;
-		justify-content: start;
-		padding-left: 18px;
-		margin: 0 0 4px;
-		width: auto;
-	}
 	.thumb {
 		width: 76px;
 		border-radius: 10px;
@@ -1181,20 +1105,6 @@ body.focus {
 	}
 	h2 {
 		font-size: clamp(20px, 5vw, 27px);
-	}
-	.toggle {
-		font-size: 12px;
-	}
-	.toggle span {
-		width: 32px;
-		height: 18px;
-	}
-	.toggle span:before {
-		height: 12px;
-		width: 12px;
-	}
-	.toggle input:checked + span:before {
-		transform: translateX(14px);
 	}
 	td,
 	th {
@@ -1248,8 +1158,7 @@ body.focus {
 	:root {
 		--pad: 12px;
 	}
-	.modes button,
-	.toggle {
+	.modes button {
 		font-size: 11px;
 	}
 	h2 {
@@ -1264,8 +1173,6 @@ body.focus {
 		scroll-behavior: auto;
 	}
 	body button,
-	body .toggle span,
-	body .toggle span:before,
 	body .frame {
 		transition: none;
 	}

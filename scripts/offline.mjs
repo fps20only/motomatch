@@ -34,9 +34,7 @@ function embed(file) {
 }
 const images = {
 	photos: bikes.map((bike) => bike.photos.map(embed)),
-	thumbs: bikes.map(({ thumbs: row }) =>
-		row.map(({ dense }) => ({ src: embed(dense) })),
-	),
+	thumbs: bikes[0].thumbs.map(({ dense }) => ({ src: embed(dense) })),
 };
 const licenses = readFileSync("public/fonts/LICENSE.txt", "utf8");
 mkdirSync("outputs", { recursive: true });

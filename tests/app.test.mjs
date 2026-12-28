@@ -48,9 +48,8 @@ async function drag(p, x1, x2, y1 = 0.5, y2 = 0.5) {
 	await p.mouse.move(r.x + x2 * r.width, r.y + y2 * r.height, { steps: 10 });
 	await p.mouse.up();
 }
-test("Model accents match across gallery, independent rails and specs", async (t) => {
+test("Model accents match across gallery and specs", async (t) => {
 	const p = await visit(t);
-	await p.locator(".tools label").click();
 	await p.getByRole("button", { name: "Все", exact: true }).click();
 	for (const [i, bike] of bikes.entries()) {
 		const rgb = bike.accent
@@ -58,12 +57,9 @@ test("Model accents match across gallery, independent rails and specs", async (t
 			.match(/../g)
 			.map((hex) => Number.parseInt(hex, 16));
 		const color = `rgb(${rgb.join(", ")})`;
-		for (const area of ["h1", ".rail", "thead"]) {
+		for (const area of ["h1", "thead"]) {
 			const label = p.locator(`${area} .bikeName`).nth(i);
-			assert.equal(
-				(await label.textContent()).trim(),
-				area === ".rail" ? bike.model : bike.name,
-			);
+			assert.equal((await label.textContent()).trim(), bike.name);
 			assert.equal(
 				await label.evaluate(
 					(el) => getComputedStyle(el, "::before").backgroundColor,
@@ -78,9 +74,8 @@ test("Model accents match across gallery, independent rails and specs", async (t
 		assert.ok(colors.length > 0 && colors.every((value) => value === color));
 	}
 });
-test("Offline rails decode compact embedded thumbnails for both bikes", async (t) => {
+test("One offline rail decodes eight compact embedded thumbnails", async (t) => {
 	const p = await visit(t);
-	await p.locator(".tools label").click();
 	const widths = await p.locator(".thumb img").evaluateAll((nodes) =>
 		Promise.all(
 			nodes.map(async (img) => {
@@ -91,10 +86,7 @@ test("Offline rails decode compact embedded thumbnails for both bikes", async (t
 			}),
 		),
 	);
-	assert.deepEqual(
-		widths,
-		bikes.flatMap((bike) => Array(8).fill(bike.thumbWidth * 2)),
-	);
+	assert.deepEqual(widths, Array(8).fill(bikes[0].thumbWidth * 2));
 	assert.deepEqual(
 		await p
 			.locator(".frame img")
@@ -102,7 +94,7 @@ test("Offline rails decode compact embedded thumbnails for both bikes", async (t
 		[2560, 2560],
 	);
 });
-test("All angle pairs load offline, rotate independently and relink", async (t) => {
+test("One rail, keyboard and dragging either bike rotate both photos together", async (t) => {
 	const p = await visit(t);
 	for (let i = 0; i < 8; i++) {
 		await p.locator(".shot").nth(i).click();
@@ -115,11 +107,16 @@ test("All angle pairs load offline, rotate independently and relink", async (t) 
 	assert.deepEqual(await angles(p), [0, 0]);
 	await drag(p, 0.36, 0.27);
 	assert.deepEqual(await angles(p), [1, 1]);
-	await p.locator(".tools label").click();
-	await p.locator(".rail").last().locator(".shot").nth(5).click();
-	assert.deepEqual(await angles(p), [1, 5]);
-	await p.locator(".tools label").click();
-	assert.deepEqual(await angles(p), [1, 1]);
+	assert.equal(
+		await p.locator("#sync, .tools input[type=checkbox]").count(),
+		0,
+	);
+	assert.equal(await p.locator(".rail").count(), 1);
+	await drag(p, 0.73, 0.82);
+	assert.deepEqual(await angles(p), [0, 0]);
+	await p.keyboard.press("ArrowLeft");
+	assert.deepEqual(await angles(p), [7, 7]);
+	await p.locator(".shot").nth(1).click();
 	await p.keyboard.press("ArrowRight");
 	assert.deepEqual(await angles(p), [2, 2]);
 });
@@ -241,8 +238,9 @@ test("Space compares the two bikes without scrolling or activating other control
 	await assertBlend(p, 100);
 	assert.deepEqual(await angles(p), [3, 3]);
 	assert.equal(await p.evaluate(() => scrollY), top);
-	await p.locator("[data-mode=blend]").focus();
+	await p.locator(".brand").focus();
 	await p.keyboard.press("Tab");
+	assert.equal(await p.locator("#mono:focus").count(), 1);
 	await p.keyboard.press("Space");
 	assert.equal(await p.locator("#mono").getAttribute("aria-pressed"), "true");
 	await p.locator(".stageRange").press("ArrowLeft");
@@ -378,7 +376,7 @@ test("Offline URL commits finished gestures and restores pan, zoom and full view
 	await p.locator("#reset").click();
 	assert.equal(p.url(), url + "?utm_source=chat#compare");
 });
-test("Invalid URL values fall back safely and independent equal angles round-trip", async (t) => {
+test("Invalid URL values fall back safely and legacy view2 is removed", async (t) => {
 	const p = await visit(t);
 	await p.goto(
 		url +
@@ -390,11 +388,14 @@ test("Invalid URL values fall back safely and independent equal angles round-tri
 	assert.equal(await p.locator("#stage.pair").count(), 1);
 	assert.equal(await p.locator("tbody tr:visible").count(), 9);
 	assert.equal(p.url(), url);
-	await p.locator(".tools label").click();
+	await p.goto(url + "?view2=rear&utm_source=test#compare");
+	await p.locator(".shot").first().waitFor();
+	assert.equal(p.url(), url + "?utm_source=test#compare");
+	assert.deepEqual(await angles(p), [0, 0]);
 	await p.getByRole("button", { name: "Все", exact: true }).click();
 	await p.reload();
 	await p.locator(".shot").first().waitFor();
-	assert.equal(await p.locator(".rail").count(), 2);
+	assert.equal(await p.locator(".rail").count(), 1);
 	assert.deepEqual(await angles(p), [0, 0]);
 	assert.equal(await p.locator("tbody tr:has(td)").count(), 32);
 });
@@ -713,11 +714,11 @@ test("Offline footer keeps both links accessible on narrow and wide screens", as
 	await back.click();
 	assert.ok(p.url().endsWith("#compare"));
 });
-test("Small screen touch, separate selectors and layout across breakpoints", async (t) => {
+test("Small screen touch, shared angle and layout across breakpoints", async (t) => {
 	const p = await visit(t, 390);
-	await p.locator(".tools label").tap();
-	await p.locator(".rail").last().locator(".shot").nth(3).tap();
-	assert.deepEqual(await angles(p), [0, 3]);
+	assert.equal(await p.locator(".shot").count(), 8);
+	await p.locator(".shot").nth(3).tap();
+	assert.deepEqual(await angles(p), [3, 3]);
 	await p.locator("[data-mode=wipe]").tap();
 	await p.locator("#stage").tap({ position: { x: 115, y: 140 } });
 	assert.equal(await p.locator(".wipe .stageRange").inputValue(), "29");
@@ -732,7 +733,7 @@ test("Small screen touch, separate selectors and layout across breakpoints", asy
 		);
 	}
 });
-test("Monochrome is reversible at every angle and independent of zoom, split and sync", async (t) => {
+test("Monochrome is reversible at every angle and independent of zoom and split", async (t) => {
 	const p = await visit(t);
 	const mode = async (on) => {
 		assert.equal(
@@ -785,9 +786,7 @@ test("Monochrome is reversible at every angle and independent of zoom, split and
 	await mode(false);
 	await p.locator("#mono").click();
 	await mode(true);
-	await p.locator(".tools label").click();
-	await p.locator(".shot").nth(2).click();
-	await p.locator(".rail").last().locator(".shot").nth(5).click();
+	await p.locator(".shot").nth(5).click();
 	await p.locator("[data-mode=wipe]").click();
 	await drag(p, 0.5, 0.61);
 	await p.locator("#magnify").click();
@@ -795,7 +794,7 @@ test("Monochrome is reversible at every angle and independent of zoom, split and
 	for (const on of [false, true]) {
 		await p.locator(on ? "#mono" : "#color").click();
 		await mode(on);
-		assert.deepEqual(await angles(p), [2, 5]);
+		assert.deepEqual(await angles(p), [5, 5]);
 		assert.equal(await p.locator(".wipe .stageRange").inputValue(), "61");
 		assert.equal(await p.locator(".studio.zoomed").count(), 1);
 		assert.equal(await p.locator("body.focus").count(), 1);
@@ -818,18 +817,21 @@ test("Monochrome is reversible at every angle and independent of zoom, split and
 	}
 	for (const width of [320, 375, 390, 680, 704, 980, 1001, 1024, 1440]) {
 		await p.setViewportSize({ width, height: 820 });
-		const sync = await p.locator(".tools label").boundingBox();
+		const actions = await p.locator(".actions").boundingBox();
 		const tones = await p.locator(".tones").boundingBox();
 		const modes = await p.locator(".modes").boundingBox();
 		assert.ok(
-			sync.x + sync.width <= tones.x &&
-				(modes.y + modes.height <= tones.y || modes.x + modes.width <= tones.x),
+			tones.x + tones.width <= actions.x &&
+				(modes.y + modes.height <= Math.min(tones.y, actions.y) ||
+					(tones.x + tones.width <= modes.x &&
+						modes.x + modes.width <= actions.x)) &&
+				Math.abs(modes.x + modes.width / 2 - width / 2) < 1,
 			`controls overlap at ${width}`,
 		);
 	}
 });
 
-test("Photos share scale and ground across independent views and zoom without a grid", async (t) => {
+test("Photos share scale and ground across shared views and zoom without a grid", async (t) => {
 	const p = await visit(t);
 	assert.equal(await p.getByRole("button", { name: "Сетка" }).count(), 0);
 	async function verify() {
@@ -840,7 +842,11 @@ test("Photos share scale and ground across independent views and zoom without a 
 		const [v, c] = await p.evaluate(() => {
 			// Independent landmarks: wheelbase, mirror height or rear tyre diameter.
 			const refs = [
-				{ 0: [552.5, 1.405, 635], 2: [645.5, 1.16, 737.5] },
+				{
+					0: [552.5, 1.405, 635],
+					2: [645.5, 1.16, 737.5],
+					5: [322, 0.6298, 733],
+				},
 				{ 0: [430, 1.4, 530.5], 2: [437, 1.155, 552], 5: [205, 0.6298, 540.5] },
 			];
 			return Array.from(document.querySelectorAll(".frame img"), (img, i) => {
@@ -860,15 +866,14 @@ test("Photos share scale and ground across independent views and zoom without a 
 	await verify();
 	await p.locator(".shot").nth(2).click();
 	await verify();
-	await p.locator(".tools label").click();
-	await p.locator(".rail").last().locator(".shot").nth(5).click();
+	await p.locator(".shot").nth(5).click();
 	await verify();
 	await p.locator("[data-mode=wipe]").click();
 	const normal = await verify();
 	await p.locator("#magnify").click();
 	await drag(p, 0.25, 0.38);
 	assert.ok(Math.abs((await verify()) / normal - 1.75) < 0.01);
-	assert.deepEqual(await angles(p), [2, 5]);
+	assert.deepEqual(await angles(p), [5, 5]);
 	await p.locator("[data-mode=blend]").click();
 	await verify();
 	await p.setViewportSize({ width: 390, height: 840 });

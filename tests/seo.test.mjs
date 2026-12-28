@@ -8,7 +8,7 @@ import { serve } from "./serve.mjs";
 const origin = "https://motomatch.chernikov.pro/";
 const canonical = new URL(catalog.featured.path, origin).href;
 const paths = catalog.featured.bikes.map((b) => b.photos);
-const thumbs = catalog.featured.bikes.map((b) => b.thumbs);
+const thumbs = catalog.featured.bikes[0].thumbs;
 let host;
 let browser;
 before(async () => {
@@ -146,7 +146,6 @@ test("All published gallery assets, table filters and mobile layout work", async
 			.locator(".frame img")
 			.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
 	}
-	await p.locator(".tools label").click();
 	await p
 		.locator("img")
 		.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
@@ -159,34 +158,28 @@ test("All published gallery assets, table filters and mobile layout work", async
 		true,
 	);
 });
-test("Each rail fetches only one thumbnail per angle for the display density", async (t) => {
+test("The shared rail fetches only one thumbnail per angle for the display density", async (t) => {
 	for (const [density, variant] of [
 		[1, "small"],
 		[2, "dense"],
 	]) {
 		const p = await visit(t, true, undefined, density);
-		for (const count of [1, 2]) {
-			if (count === 2) await p.locator(".tools label").click();
-			await p.locator(".thumb img").first().waitFor();
-			const selected = await p
-				.locator(".thumb img")
-				.evaluateAll(async (nodes) => {
-					await Promise.all(nodes.map((img) => img.decode()));
-					return nodes.map((img) => img.currentSrc);
-				});
-			const expected = thumbs
-				.slice(0, count)
-				.flat()
-				.map((pair) => host.url + pair[variant]);
-			assert.deepEqual(selected, expected);
-			const fetched = await p.evaluate(() =>
-				performance
-					.getEntriesByType("resource")
-					.map((entry) => entry.name)
-					.filter((name) => name.includes("-small")),
-			);
-			assert.deepEqual(fetched.sort(), expected.sort());
-		}
+		await p.locator(".thumb img").first().waitFor();
+		const selected = await p
+			.locator(".thumb img")
+			.evaluateAll(async (nodes) => {
+				await Promise.all(nodes.map((img) => img.decode()));
+				return nodes.map((img) => img.currentSrc);
+			});
+		const expected = thumbs.map((pair) => host.url + pair[variant]);
+		assert.deepEqual(selected, expected);
+		const fetched = await p.evaluate(() =>
+			performance
+				.getEntriesByType("resource")
+				.map((entry) => entry.name)
+				.filter((name) => name.includes("-small")),
+		);
+		assert.deepEqual(fetched.sort(), expected.sort());
 	}
 });
 test("Only adjacent full-size views load after the active pair, including wraparound", async (t) => {
@@ -224,13 +217,12 @@ test("Only adjacent full-size views load after the active pair, including wrapar
 		if (!active.includes(row)) assert.ok(row.startTime >= ready);
 	await p.locator(".shot").nth(1).click();
 	await checkDownloads([0, 1, 2, 7], [0, 1, 2, 7]);
-	await p.locator(".tools label").click();
-	await p.locator(".rail").last().locator(".shot").nth(4).click();
+	await p.locator(".shot").nth(4).click();
 	await p
 		.locator(".thumb img")
 		.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
-	assert.equal(await p.locator('.thumb img[src$="-small.webp"]').count(), 16);
-	await checkDownloads([0, 1, 2, 7], [0, 1, 2, 3, 4, 5, 7]);
+	assert.equal(await p.locator('.thumb img[src$="-small.webp"]').count(), 8);
+	await checkDownloads([0, 1, 2, 3, 4, 5, 7], [0, 1, 2, 3, 4, 5, 7]);
 });
 test("Data saver skips speculative downloads but still allows rotation", async (t) => {
 	const p = await visit(t, true, (page) =>
@@ -273,21 +265,19 @@ test("Nuxt restores the comparison from a copied URL and keeps the original cano
 	assert.equal(await p.getByText("По шинам", { exact: false }).count(), 0);
 	assert.equal(await p.locator("#stage.wipe .cover:visible").count(), 2);
 	assert.equal(await p.locator(".frame img[data-index='2']").count(), 2);
-	await p.locator(".tools label").click();
-	await p.locator(".rail").last().locator(".shot").nth(5).click();
+	await p.locator(".shot").nth(5).click();
 	await p.locator(".stageRange").press("ArrowRight");
 	await p.getByRole("button", { name: "Двигатель", exact: true }).click();
 	assert.deepEqual(
 		await p
 			.locator(".frame img")
 			.evaluateAll((nodes) => nodes.map((img) => img.dataset.index)),
-		["2", "5"],
+		["5", "5"],
 	);
 	const saved = new URL(p.url());
 	assert.equal(await p.evaluate(() => history.length), historyLength);
 	assert.deepEqual(Object.fromEntries(saved.searchParams), {
-		view: "front",
-		view2: "rear-right",
+		view: "rear-right",
 		mode: "wipe",
 		cut: "51",
 		mono: "1",
@@ -300,12 +290,12 @@ test("Nuxt restores the comparison from a copied URL and keeps the original cano
 	await p.locator(".shot").first().waitFor();
 	assert.equal(await p.locator("#mono").getAttribute("aria-pressed"), "true");
 	assert.equal(await p.locator(".wipe .stageRange").inputValue(), "51");
-	assert.equal(await p.locator(".rail").count(), 2);
+	assert.equal(await p.locator(".rail").count(), 1);
 	assert.deepEqual(
 		await p
 			.locator(".frame img")
 			.evaluateAll((nodes) => nodes.map((img) => img.dataset.index)),
-		["2", "5"],
+		["5", "5"],
 	);
 	assert.equal(
 		await p.locator(".tabs [aria-pressed=true] span").first().textContent(),
@@ -457,8 +447,10 @@ test("Catalog links, model tables and saved views work on nested URLs", async (t
 		await p
 			.locator(".frame img")
 			.evaluateAll((nodes) => nodes.map((img) => img.dataset.index)),
-		["2", "6"],
+		["2", "2"],
 	);
+	assert.equal(new URL(p.url()).searchParams.has("view2"), false);
+	assert.equal(await p.locator("#sync").count(), 0);
 	assert.equal(await p.locator("#mono").getAttribute("aria-pressed"), "true");
 	assert.equal(
 		await p.locator(".tabs [aria-pressed=true] span").first().textContent(),

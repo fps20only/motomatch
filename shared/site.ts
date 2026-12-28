@@ -153,17 +153,15 @@ export function createCatalog(models: Bike[], entries: Entry[]) {
 export type Comparison = ReturnType<typeof createCatalog>["featured"];
 export type GalleryImages = {
 	photos: string[][];
-	thumbs: { src: string; srcset?: string }[][];
+	thumbs: { src: string; srcset?: string }[];
 };
 export function webImages(bikes: Pair): GalleryImages {
 	return {
 		photos: bikes.map((bike) => bike.photos.map((file) => `/${file}`)),
-		thumbs: bikes.map((bike) =>
-			bike.thumbs.map(({ small, dense }) => ({
-				srcset: `/${dense} 2x`,
-				src: `/${small}`,
-			})),
-		),
+		thumbs: bikes[0].thumbs.map(({ small, dense }) => ({
+			srcset: `/${dense} 2x`,
+			src: `/${small}`,
+		})),
 	};
 }
 export function highlights(bike: Bike) {
