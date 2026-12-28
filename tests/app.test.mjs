@@ -302,12 +302,24 @@ test("Comparison requests open an email draft or a direct Telegram contact", asy
 	assert.equal(mailto.pathname, "vlad.fps20@gmail.com");
 	assert.match(mailto.searchParams.get("subject"), /MotoMatch/);
 	assert.match(mailto.searchParams.get("body"), /1\.\s+2\./);
+	assert.doesNotMatch(mailto.searchParams.get("body"), /\r\n\r\n/);
 	const telegram = request.getByRole("link", { name: "Telegram @fps20only" });
 	assert.equal(await telegram.getAttribute("href"), "https://t.me/fps20only");
 	assert.equal(await telegram.getAttribute("rel"), "noopener");
-	for (const width of [320, 390, 581, 768, 961, 1280]) {
+	for (const width of [320, 390, 581, 768, 961, 1001, 1051, 1120, 1280]) {
 		await p.setViewportSize({ width, height: 820 });
 		await request.scrollIntoViewIfNeeded();
+		if (width >= 581) {
+			assert.ok(
+				await request
+					.locator("p")
+					.evaluate(
+						(el) =>
+							el.offsetHeight <=
+							Math.ceil(Number.parseFloat(getComputedStyle(el).lineHeight)),
+					),
+			);
+		}
 		const box = await request.boundingBox();
 		const mail = await email.boundingBox();
 		const chat = await telegram.boundingBox();
