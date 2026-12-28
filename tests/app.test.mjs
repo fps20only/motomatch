@@ -38,12 +38,11 @@ const angles = (p) =>
 	p
 		.locator(".frame img")
 		.evaluateAll((nodes) => nodes.map((i) => Number(i.dataset.index)));
-async function drag(p, x1, x2) {
+async function drag(p, x1, x2, y1 = 0.5, y2 = 0.5) {
 	const r = await p.locator("#stage").boundingBox();
-	const mid = r.y + r.height / 2;
-	await p.mouse.move(x1 * r.width, mid);
+	await p.mouse.move(r.x + x1 * r.width, r.y + y1 * r.height);
 	await p.mouse.down();
-	await p.mouse.move(x2 * r.width, mid, { steps: 10 });
+	await p.mouse.move(r.x + x2 * r.width, r.y + y2 * r.height, { steps: 10 });
 	await p.mouse.up();
 }
 test("All angle pairs load offline, rotate independently and relink", async (t) => {
@@ -70,16 +69,17 @@ test("All angle pairs load offline, rotate independently and relink", async (t) 
 test("Wipe position, zoom, panning, overlay, reset and expanded view", async (t) => {
 	const p = await visit(t);
 	await p.locator("[data-mode=wipe]").click();
+	const wipe = p.getByRole("slider", { name: "Положение шторки" });
 	await drag(p, 0.5, 0.75);
-	assert.equal(await p.locator(".wipeRange").inputValue(), "75");
-	await p.locator(".wipeRange").press("ArrowLeft");
-	assert.equal(await p.locator(".wipeRange").inputValue(), "74");
+	assert.equal(await wipe.inputValue(), "75");
+	await wipe.press("ArrowLeft");
+	assert.equal(await wipe.inputValue(), "74");
 	await p.locator("#magnify").click();
 	await drag(p, 0.3, 0.43);
-	assert.equal(await p.locator(".wipeRange").inputValue(), "74");
+	assert.equal(await wipe.inputValue(), "74");
 	assert.match(await p.locator("#stage").getAttribute("style"), /--dx: 13/);
 	await p.locator("[data-mode=blend]").click();
-	await p.locator(".opacity input").press("End");
+	await p.getByRole("slider", { name: "Видимость CFMOTO" }).press("End");
 	assert.equal(
 		await p
 			.locator(".cell")
@@ -96,6 +96,69 @@ test("Wipe position, zoom, panning, overlay, reset and expanded view", async (t)
 		await p.locator(".modes [aria-pressed=true]").innerText(),
 		"Рядом",
 	);
+});
+test("Switching modes preserves headings, stage and controls in both layouts", async (t) => {
+	const p = await visit(t);
+	for (const width of [320, 390, 680, 768, 1280, 1920]) {
+		await p.setViewportSize({ width, height: 900 });
+		for (const expanded of [false, true]) {
+			if (expanded) await p.locator("#full").click();
+			let initial;
+			for (const mode of ["pair", "wipe", "blend"]) {
+				await p.locator(`[data-mode="${mode}"]`).click();
+				const boxes = await p
+					.locator(".studio, h1, h1 .bikeName, #stage, .under, #rails")
+					.evaluateAll((nodes) =>
+						nodes.map((n) => {
+							const r = n.getBoundingClientRect();
+							return [
+								r.x,
+								r.y,
+								r.width,
+								r.height,
+								getComputedStyle(n).fontSize,
+							];
+						}),
+					);
+				initial ??= boxes;
+				assert.deepEqual(
+					boxes,
+					initial,
+					JSON.stringify({ width, expanded, mode }),
+				);
+			}
+			if (expanded) await p.locator("#full").click();
+		}
+	}
+});
+test("Dragging a blended photo along either axis changes opacity without rotating", async (t) => {
+	const p = await visit(t);
+	await p.locator("[data-mode=blend]").click();
+	const mix = p.getByRole("slider", { name: "Видимость CFMOTO" });
+	const opacity = () =>
+		p
+			.locator(".cell")
+			.evaluateAll((nodes) => nodes.map((n) => Number(n.style.opacity)));
+	assert.equal(await p.locator(".under input,.opacity").count(), 0);
+	assert.deepEqual(await opacity(), [0.5, 0.5]);
+	await drag(p, 0.4, 0.6);
+	assert.deepEqual(await opacity(), [0, 1]);
+	await drag(p, 0.7, 0.3);
+	assert.deepEqual(await opacity(), [1, 0]);
+	await drag(p, 0.5, 0.5, 0.9, 0.1);
+	assert.deepEqual(await opacity(), [0, 1]);
+	await drag(p, 0.5, 0.5, 0.25, 0.625);
+	assert.deepEqual(await opacity(), [0.5, 0.5]);
+	assert.deepEqual(await angles(p), [0, 0]);
+	await mix.press("ArrowLeft");
+	assert.equal(await mix.inputValue(), "49");
+	await p.locator("#magnify").click();
+	await drag(p, 0.4, 0.53);
+	assert.equal(await mix.inputValue(), "49");
+	assert.match(await p.locator("#stage").getAttribute("style"), /--dx: 13/);
+	await p.locator("#reset").click();
+	await p.locator("[data-mode=blend]").click();
+	assert.deepEqual(await opacity(), [0.5, 0.5]);
 });
 test("Six specification tabs include matching values and comparable weights", async (t) => {
 	const p = await visit(t);
@@ -417,7 +480,7 @@ test("Small screen touch, separate selectors and layout across breakpoints", asy
 	assert.deepEqual(await angles(p), [0, 3]);
 	await p.locator("[data-mode=wipe]").tap();
 	await p.locator("#stage").tap({ position: { x: 115, y: 140 } });
-	assert.equal(await p.locator(".wipeRange").inputValue(), "29");
+	assert.equal(await p.locator(".wipe .stageRange").inputValue(), "29");
 	for (const width of [
 		320, 375, 430, 680, 690, 768, 801, 960, 1024, 1100, 1440,
 	]) {
@@ -493,7 +556,7 @@ test("Monochrome is reversible at every angle and independent of zoom, split and
 		await p.locator(on ? "#mono" : "#color").click();
 		await mode(on);
 		assert.deepEqual(await angles(p), [2, 5]);
-		assert.equal(await p.locator(".wipeRange").inputValue(), "61");
+		assert.equal(await p.locator(".wipe .stageRange").inputValue(), "61");
 		assert.equal(await p.locator(".studio.zoomed").count(), 1);
 		assert.equal(await p.locator("body.focus").count(), 1);
 	}
@@ -745,8 +808,8 @@ test("Front and rear views always use catalogue height with a shared ground line
 			for (const angle of [2, 6]) {
 				await p.locator(".shot").nth(angle).click();
 				assert.equal(await picker.count(), 0);
-				assert.equal(await p.locator(".hint").isVisible(), mode !== "blend");
-				assert.equal(await p.locator(".opacity").isVisible(), mode === "blend");
+				assert.equal(await p.locator(".hint").isVisible(), true);
+				assert.equal(await p.locator(".under input").count(), 0);
 				const [v, c] = await p.locator(".frame img").evaluateAll(
 					async (nodes, a) =>
 						Promise.all(

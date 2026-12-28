@@ -52,7 +52,7 @@ fieldset {
 	padding: 0;
 	margin: 0;
 }
-body :is(.divider, .opacity, .hint)[hidden] {
+body .divider[hidden] {
 	display: none;
 }
 a {
@@ -502,8 +502,7 @@ h1 {
 	justify-content: center;
 	position: relative;
 }
-.hint,
-.opacity {
+.hint {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -515,40 +514,21 @@ h1 {
 	height: 24px;
 	width: 24px;
 }
-.opacity {
-	color: var(--ink);
-	font-weight: 620;
-	gap: 16px;
-}
-.opacity input {
-	accent-color: var(--blue);
-	width: min(235px, 50vw);
-}
 .merged .versus,
 .zoomed .versus {
 	clip-path: inset(50%);
 }
-.merged #stage {
-	height: clamp(310px, 32vw, 495px);
-	justify-content: center;
+#stage.wipe {
 	cursor: ew-resize;
+}
+#stage.blend {
+	touch-action: pinch-zoom;
 }
 .merged .cell {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	overflow: hidden;
-}
-.merged .frame {
-	height: 100%;
-	width: 100%;
-	aspect-ratio: unset;
-}
-.merged h1 {
-	position: relative;
-	z-index: 1;
-	pointer-events: none;
-	font-size: clamp(30px, 3vw, 48px);
 }
 .zoomed .cell {
 	overflow: hidden;
@@ -582,7 +562,7 @@ h1 {
 	border-radius: 100%;
 	box-shadow: 0 1px 8px #15266030;
 }
-.wipeRange {
+.stageRange {
 	pointer-events: none;
 	position: absolute;
 	inset: 0;
@@ -590,12 +570,14 @@ h1 {
 	height: 100%;
 	margin: 0;
 	opacity: 0;
-	cursor: ew-resize;
-	touch-action: pan-y;
 }
-#stage:has(.wipeRange:focus-visible) .divider .grab {
+#stage.wipe:has(.stageRange:focus-visible) .divider .grab {
 	outline: 3px solid #122450;
 	outline-offset: 4px;
+}
+#stage.blend:has(.stageRange:focus-visible) {
+	outline: 2px solid var(--blue);
+	outline-offset: -2px;
 }
 
 .zoomed .frame {
@@ -937,9 +919,6 @@ body.focus {
 .focus #stage {
 	height: min(33vw, 55vh);
 }
-.focus .merged #stage {
-	height: min(48vw, 60vh);
-}
 @media (hover: hover) {
 	.references a:hover {
 		color: var(--blue);
@@ -1132,8 +1111,7 @@ body.focus {
 	.actions svg {
 		width: 17px;
 	}
-	h1,
-	.merged h1 {
+	h1 {
 		font-size: clamp(18px, 5.1vw, 32px);
 		margin-top: 18px;
 	}
@@ -1149,11 +1127,7 @@ body.focus {
 		display: none;
 	}
 	#stage {
-		height: clamp(124px, 32vw, 215px);
-	}
-	.merged #stage,
-	.focus .merged #stage {
-		height: 65vw;
+		height: clamp(124px, 38vw, 215px);
 	}
 	.under {
 		min-height: 40px;
@@ -1253,7 +1227,7 @@ body.focus {
 		font-size: 10px;
 		padding: 2px 5px;
 	}
-	.focus #stage:not(.wipe, .blend) {
+	.focus #stage {
 		height: 48vw;
 	}
 	.focus .studio {

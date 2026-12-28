@@ -141,15 +141,22 @@ export function useGallery() {
 	const zoomed = ref(false);
 	const wide = ref(false);
 	const stageRef = useTemplateRef<HTMLElement>("stage");
-	const hint = computed(() =>
-		zoomed.value
-			? state.mode === "wipe"
+	const hint = computed(() => {
+		if (zoomed.value)
+			return state.mode === "wipe"
 				? "Тяните за линию или за фото"
-				: "Перетащите для осмотра"
-			: state.mode === "wipe"
-				? "Двигайте шторку"
-				: "Потяните для поворота",
-	);
+				: "Перетащите для осмотра";
+		if (state.mode === "blend") return "Тяните фото, чтобы менять прозрачность";
+		return state.mode === "wipe" ? "Двигайте шторку" : "Потяните для поворота";
+	});
+	// Native keyboard and screen-reader control for the same gesture area.
+	const comparisonValue = computed({
+		get: () => (state.mode === "blend" ? state.fade : state.cut),
+		set: (value: number) => {
+			if (state.mode === "blend") state.fade = value;
+			else state.cut = value;
+		},
+	});
 	let dx = 0,
 		dy = 0;
 	function alignLayer(
@@ -316,7 +323,9 @@ export function useGallery() {
 		angle: number;
 		sx: number;
 		sy: number;
-		slide: boolean;
+		action: "wipe" | "blend" | "pan" | "rotate";
+		fade: number;
+		axis?: "x" | "y";
 	} | null = null;
 	function pointerDown(e: PointerEvent) {
 		const stage = stageRef.value;
@@ -324,13 +333,16 @@ export function useGallery() {
 		if (e.button !== 0 || gesture) return;
 		const bounds = stage.getBoundingClientRect();
 		const x = e.clientX - bounds.left;
-		const b =
-			state.mode === "pair"
-				? Number(x > bounds.width / 2)
-				: Number(x > (bounds.width * state.fade) / 100);
-		const slide =
+		const b = Number(x > bounds.width / 2);
+		const nearDivider =
 			state.mode === "wipe" &&
-			(!zoomed.value || Math.abs(x - (bounds.width * state.cut) / 100) < 34);
+			Math.abs(x - (bounds.width * state.cut) / 100) < 34;
+		const action =
+			zoomed.value && !nearDivider
+				? "pan"
+				: state.mode === "pair"
+					? "rotate"
+					: state.mode;
 		gesture = {
 			pointer: e.pointerId,
 			x: e.clientX,
@@ -339,24 +351,36 @@ export function useGallery() {
 			angle: at(state.angles, b),
 			sx: dx,
 			sy: dy,
-			slide,
+			action,
+			fade: state.fade,
 		};
 		stage.setPointerCapture(e.pointerId);
 		stage.classList.add("dragging");
-		if (slide) {
-			$(".wipeRange").focus({ preventScroll: true });
-			state.cut = Math.round((x / bounds.width) * 100);
-		}
+		if (action === "wipe" || action === "blend")
+			$(".stageRange").focus({ preventScroll: true });
+		if (action === "wipe") state.cut = Math.round((x / bounds.width) * 100);
 	}
 	function pointerMove(e: PointerEvent) {
 		const stage = stageRef.value;
 		if (!stage) return;
-		const cells = all(".cell");
 		if (!gesture || gesture.pointer !== e.pointerId) return;
 		const g = gesture;
 		const bounds = stage.getBoundingClientRect();
 		const x = e.clientX - g.x;
-		if (g.slide) {
+		const y = e.clientY - g.y;
+		if (g.action === "blend") {
+			// Lock to the first deliberate direction so diagonal drift cannot
+			// reverse a fade. Keep the current mix when a new drag starts.
+			if (!g.axis) {
+				if (Math.max(Math.abs(x), Math.abs(y)) < 3) return;
+				g.axis = Math.abs(x) >= Math.abs(y) ? "x" : "y";
+			}
+			const delta =
+				g.axis === "x"
+					? x / Math.min(bounds.width / 2, 440)
+					: -y / (bounds.height * 0.75);
+			state.fade = Math.max(0, Math.min(100, Math.round(g.fade + delta * 100)));
+		} else if (g.action === "wipe") {
 			state.cut = Math.max(
 				0,
 				Math.min(
@@ -364,14 +388,11 @@ export function useGallery() {
 					Math.round(((e.clientX - bounds.left) / bounds.width) * 100),
 				),
 			);
-		} else if (zoomed.value)
-			pan(
-				g.sx + x / at(cells, 0).clientWidth,
-				g.sy + (e.clientY - g.y) / bounds.height,
-			);
+		} else if (g.action === "pan")
+			pan(g.sx + x / $(".cell").clientWidth, g.sy + y / bounds.height);
 		else {
 			const step = Math.round(
-				-x / Math.max(58, Math.min(120, at(cells, 0).clientWidth * 0.19)),
+				-x / Math.max(58, Math.min(120, $(".cell").clientWidth * 0.19)),
 			);
 			const next = (g.angle + step + 80) % 8;
 			if (next !== state.angles[g.b]) choose(g.b, next);
@@ -427,6 +448,7 @@ export function useGallery() {
 		zoomed,
 		wide,
 		hint,
+		comparisonValue,
 		models,
 		labels,
 		names,

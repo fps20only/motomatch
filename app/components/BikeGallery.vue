@@ -11,6 +11,7 @@ const {
 	zoomed,
 	wide,
 	hint,
+	comparisonValue,
 	models,
 	labels,
 	names,
@@ -180,32 +181,37 @@ const viewTitle = computed(() =>
 						>
 					</div>
 					<input
-						class="wipeRange"
+						v-if="state.mode !== 'pair'"
+						class="stageRange"
 						type="range"
 						min="0"
 						max="100"
-						v-model.number="state.cut"
-						:aria-valuetext="`VOGE ${state.cut}%, CFMOTO ${100 - state.cut}%`"
-						:hidden="state.mode !== 'wipe'"
-						aria-label="Положение шторки"
+						v-model.number="comparisonValue"
+						:aria-valuetext="
+							state.mode === 'wipe'
+								? `VOGE ${state.cut}%, CFMOTO ${100 - state.cut}%`
+								: `VOGE ${100 - state.fade}%, CFMOTO ${state.fade}%`
+						"
+						:aria-label="
+							state.mode === 'wipe' ? 'Положение шторки' : 'Видимость CFMOTO'
+						"
 					>
 				</div>
 			</div>
 			<div class="under">
-				<div class="hint" :hidden="state.mode === 'blend'">
+				<div class="hint">
 					<svg aria-hidden="true">
-						<use :href="zoomed || state.mode === 'wipe' ? '#swipe' : '#turn'" />
+						<use
+							:href="
+								state.mode === 'blend'
+									? '#move'
+									: zoomed || state.mode === 'wipe'
+										? '#swipe'
+										: '#turn'
+							"
+						/>
 					</svg><span>{{ hint }}</span>
 				</div>
-				<label class="opacity" :hidden="state.mode !== 'blend'"
-					>R800<input
-						type="range"
-						min="0"
-						max="100"
-						v-model.number="state.fade"
-						aria-label="Видимость CFMOTO"
-					><span>675NK</span></label
-				>
 			</div>
 		</div>
 		<div id="rails" class="wrap">

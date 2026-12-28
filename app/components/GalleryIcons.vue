@@ -98,6 +98,11 @@ onMounted(() => {
 			<symbol id="swipe" viewBox="0 0 24 24">
 				<path d="M3 12h18m-5-5 5 5-5 5M8 7l-5 5 5 5" />
 			</symbol>
+			<symbol id="move" viewBox="0 0 24 24">
+				<path
+					d="M2 12h20M12 2v20M5 9l-3 3 3 3m14-6 3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3"
+				/>
+			</symbol>
 			<symbol id="prev" viewBox="0 0 24 24">
 				<path d="m14.5 6-6 6 6 6" />
 			</symbol>
