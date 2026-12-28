@@ -269,11 +269,13 @@ const viewTitle = computed(() =>
 							><img
 								draggable="false"
 								alt=""
-								:data-filter="bikes[0].gallery.filter"
-								:data-a="a"
 								decoding="async"
 								fetchpriority="low"
-								v-bind="at(images.thumbs, a)"
+								width="240"
+								height="168"
+								v-bind="
+									at(images.thumbs, a)[state.angle === a ? 'active' : 'regular']
+								"
 							></span
 						>{{ label }}
 					</button>

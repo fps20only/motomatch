@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import vue from "@vitejs/plugin-vue";
 import { build } from "vite";
 import { catalog } from "../shared/catalog.ts";
+import { angleThumbnails } from "../shared/site.ts";
 
 const slug = process.argv[2];
 const comparison = slug
@@ -34,7 +35,7 @@ function embed(file) {
 }
 const images = {
 	photos: bikes.map((bike) => bike.photos.map(embed)),
-	thumbs: bikes[0].thumbs.map(({ dense }) => ({ src: embed(dense) })),
+	thumbs: angleThumbnails((_, dense) => ({ src: embed(dense) })),
 };
 const licenses = readFileSync("public/fonts/LICENSE.txt", "utf8");
 mkdirSync("outputs", { recursive: true });

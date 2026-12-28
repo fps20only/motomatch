@@ -41,7 +41,6 @@ type Model = {
 	model: string;
 	accent: `#${string}`;
 	format: "webp" | "jpg";
-	thumbWidth: number;
 	market: string;
 	url: string;
 	notes: { before: string; url: string; label: string; after: string }[];
@@ -91,10 +90,6 @@ export function defineBike(model: Model) {
 		gallery: { ...g, shots },
 		specs: readings(d, model.specs),
 		photos: views.map((view) => `images/${id}-${view}.${model.format}`),
-		thumbs: views.map((view) => ({
-			small: `images/${id}-${view}-small.webp`,
-			dense: `images/${id}-${view}-small-2x.webp`,
-		})),
 	};
 }
 export type Bike = ReturnType<typeof defineBike>;
@@ -151,14 +146,26 @@ export function createCatalog(models: Bike[], entries: Entry[]) {
 	return { models, comparisons, featured, routes };
 }
 export type Comparison = ReturnType<typeof createCatalog>["featured"];
+type Thumbnail = { src: string; srcset?: string };
+export function angleThumbnails(
+	source: (small: string, dense: string) => Thumbnail,
+) {
+	return views.map((view) => {
+		const image = (suffix: string) => {
+			const file = `${view}${suffix}.webp`;
+			return source(`images/angles/240/${file}`, `images/angles/480/${file}`);
+		};
+		return { regular: image(""), active: image("-active") };
+	});
+}
 export type GalleryImages = {
 	photos: string[][];
-	thumbs: { src: string; srcset?: string }[];
+	thumbs: ReturnType<typeof angleThumbnails>;
 };
 export function webImages(bikes: Pair): GalleryImages {
 	return {
 		photos: bikes.map((bike) => bike.photos.map((file) => `/${file}`)),
-		thumbs: bikes[0].thumbs.map(({ small, dense }) => ({
+		thumbs: angleThumbnails((small, dense) => ({
 			srcset: `/${dense} 2x`,
 			src: `/${small}`,
 		})),

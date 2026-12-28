@@ -16,9 +16,9 @@ export function geometry(bikes: Bike[]) {
 		return x + at(offsets, a) * ref;
 	}
 	// Fit both photographs together, even when only one selector is moving.
-	function sharedScale(a: number, w: number, h: number, thumb: boolean) {
-		const maxHeight = h * (thumb ? 0.83 : a % 4 === 0 ? 0.905 : 0.88);
-		const halfWidth = w * (thumb ? 0.46 : 0.45);
+	function sharedScale(a: number, w: number, h: number) {
+		const maxHeight = h * (a % 4 === 0 ? 0.905 : 0.88);
+		const halfWidth = w * 0.45;
 		return Math.min(
 			...layout.map((views) => {
 				const shot = at(views, a);
@@ -38,7 +38,7 @@ export function geometry(bikes: Bike[]) {
 	const staticFrames = layout.map((row, index) => {
 		const [x, ground, , , , reference] = at(row, 0);
 		const scale = (w: number, h: number) =>
-			(sharedScale(0, w, h, false) * 1000) / reference;
+			(sharedScale(0, w, h) * 1000) / reference;
 		const bikeHeight =
 			(at(bikes, index).gallery.height * 1000) / at(bikes, index).gallery.width;
 		return {

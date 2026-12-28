@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { catalog } from "../shared/catalog.ts";
+import { views } from "../shared/site.ts";
 
 const { bikes } = catalog.featured;
 
@@ -86,13 +87,48 @@ test("One offline rail decodes eight compact embedded thumbnails", async (t) => 
 			}),
 		),
 	);
-	assert.deepEqual(widths, Array(8).fill(bikes[0].thumbWidth * 2));
+	assert.deepEqual(widths, Array(8).fill(480));
 	assert.deepEqual(
 		await p
 			.locator(".frame img")
 			.evaluateAll((nodes) => nodes.map((img) => img.naturalWidth)),
 		[2560, 2560],
 	);
+});
+test("The active neutral-bike thumbnail follows the shared angle independently of paint mode", async (t) => {
+	const p = await visit(t, 390);
+	const rail = p.locator(".thumb img");
+	for (const [i, view] of views.entries()) {
+		await p.locator(".shot").nth(i).tap();
+		if (i === 2) await p.locator("#mono").tap();
+		assert.equal(await p.locator(".shot[aria-pressed=true]").count(), 1);
+		assert.equal(
+			await p.locator(".shot").nth(i).getAttribute("aria-pressed"),
+			"true",
+		);
+		const files = await rail.evaluateAll((nodes) =>
+			Promise.all(
+				nodes.map(async (img) => {
+					await img.decode();
+					return img.currentSrc.split(",")[1];
+				}),
+			),
+		);
+		for (const [j, angle] of views.entries()) {
+			const suffix = i === j ? "-active" : "";
+			const expected = readFileSync(
+				`public/images/angles/480/${angle}${suffix}.webp`,
+				"base64",
+			);
+			assert.ok(files[j] === expected, `${view} / ${angle}`);
+		}
+		assert.equal(
+			await p
+				.locator(".thumb .cover,.thumb .trim,.thumb [data-filter]")
+				.count(),
+			0,
+		);
+	}
 });
 test("One rail, keyboard and dragging either bike rotate both photos together", async (t) => {
 	const p = await visit(t);
@@ -717,6 +753,11 @@ test("Offline footer keeps both links accessible on narrow and wide screens", as
 test("Small screen touch, shared angle and layout across breakpoints", async (t) => {
 	const p = await visit(t, 390);
 	assert.equal(await p.locator(".shot").count(), 8);
+	const tiles = await p
+		.locator(".shot")
+		.evaluateAll((nodes) => nodes.map((el) => el.getBoundingClientRect().top));
+	assert.equal(new Set(tiles).size, 2);
+	assert.equal(tiles.filter((y) => y === tiles[0]).length, 4);
 	await p.locator(".shot").nth(3).tap();
 	assert.deepEqual(await angles(p), [3, 3]);
 	await p.locator("[data-mode=wipe]").tap();

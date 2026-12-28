@@ -7,7 +7,6 @@ export default defineBike({
 	model: "R800",
 	accent: "#ffcc00",
 	format: "webp",
-	thumbWidth: 130,
 
 	market: "Глобальная версия",
 	url: "https://www.vogeglobal.com/r800",

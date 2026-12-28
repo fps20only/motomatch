@@ -7,7 +7,6 @@ export default defineBike({
 	model: "675NK",
 	accent: "#00acd9",
 	format: "jpg",
-	thumbWidth: 162,
 
 	market: "Россия",
 	url: "https://cfmoto-moto.ru/product/cfmoto-675nk-abs/",

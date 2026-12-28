@@ -18,6 +18,10 @@ test("Pairs reuse a model in either position with independent routes and preview
 	assert.ok(second.description.includes(c.name));
 	assert.equal(second.title, `${b.name} vs Third`);
 	assert.deepEqual(second.topics, []);
+	assert.deepEqual(
+		webImages(second.bikes).thumbs,
+		webImages(list.featured.bikes).thumbs,
+	);
 	assert.equal(webImages(second.bikes).photos[0][0], `/${b.photos[0]}`);
 	assert.equal(list.routes.filter((path) => path === b.path).length, 1);
 	assert.equal(new Set(list.routes).size, 7);

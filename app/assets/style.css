@@ -182,7 +182,7 @@ header {
 	display: flex;
 	gap: 8px;
 }
-.mono :where([data-filter="pearl"], .thumb img[data-filter="pearl"] + .cover) {
+.mono :where([data-filter="pearl"]) {
 	filter: url("#pearl");
 }
 .mono :where([data-filter="graphite"]) {
@@ -384,8 +384,7 @@ h1 {
 .dragging .frame {
 	transition: none;
 }
-.frame img,
-.thumb img {
+.frame img {
 	position: absolute;
 	user-select: none;
 	pointer-events: none;
@@ -537,49 +536,53 @@ h1 {
 #rails {
 	padding: 24px 0 30px;
 }
-.rail,
-.strip {
+.rail {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-}
-.rail {
-	gap: clamp(9px, 1.6vw, 28px);
+	gap: 16px;
 }
 .strip {
-	gap: clamp(8px, 1.1vw, 18px);
+	display: grid;
+	grid-template-columns: repeat(8, minmax(0, 1fr));
+	gap: clamp(4px, 0.9vw, 14px);
+	width: min(100%, 1020px);
 }
 .rail .round {
-	margin-bottom: 26px;
+	margin-bottom: 27px;
 	flex-shrink: 0;
 }
 .shot {
-	display: flex;
 	flex-direction: column;
-	gap: 7px;
+	gap: 8px;
+	min-width: 0;
 	color: var(--muted);
-	font-weight: 500;
-	font-size: 13px;
+	font-weight: 510;
+	font-size: clamp(11px, 1vw, 13px);
 }
 .thumb {
-	position: relative;
-	background: #f5f6f8;
-	width: clamp(80px, 7.7vw, 119px);
-	aspect-ratio: 1.55;
-	border-radius: 12px;
-	overflow: hidden;
-	border: 1px solid transparent;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #f4f5f8;
+	width: 100%;
+	height: clamp(62px, 6.4vw, 85px);
+	border-radius: 13px;
 }
 .thumb img {
-	mix-blend-mode: multiply;
+	width: 98%;
+	height: 98%;
+	object-fit: contain;
+	pointer-events: none;
+	user-select: none;
 }
 .shot[aria-pressed="true"] {
 	color: var(--blue);
-	font-weight: 650;
+	font-weight: 680;
 }
 .shot[aria-pressed="true"] .thumb {
-	border: 2px solid var(--blue);
-	background: #f1f5ff;
+	box-shadow: inset 0 0 0 2px var(--blue);
+	background: #f0f4ff;
 }
 #specs,
 #sources {
@@ -868,24 +871,42 @@ body.focus {
 		color: #1748d8;
 	}
 	.shot:hover .thumb {
-		border-color: var(--blue);
+		outline: 1px solid #7695f4;
+		outline-offset: -1px;
 	}
 	.shot:hover {
 		color: var(--blue);
 	}
 }
+@media (max-width: 980px) {
+	.rail .round {
+		display: none;
+	}
+}
+@media (max-width: 760px) {
+	#rails {
+		padding: 16px 0;
+	}
+	:where(.static) #rails {
+		min-height: calc(83px + 2 * clamp(49px, 14vw, 75px));
+	}
+	.strip {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 11px 6px;
+		max-width: 520px;
+	}
+	.thumb {
+		height: clamp(49px, 14vw, 75px);
+		border-radius: 10px;
+	}
+	.shot {
+		gap: 4px;
+		font-size: clamp(10px, 2.9vw, 11px);
+	}
+}
 @media (max-width: 1050px) {
 	:root {
 		--pad: 3.5vw;
-	}
-	.strip {
-		gap: 7px;
-	}
-	.thumb {
-		width: 8.3vw;
-	}
-	.shot {
-		font-size: 11px;
 	}
 	.modes button {
 		padding: 10px 14px;
@@ -968,19 +989,9 @@ body.focus {
 	}
 }
 @media (max-width: 800px) {
-	.rail {
-		gap: 8px;
-	}
-	.thumb {
-		width: 9.5vw;
-	}
 	.round {
 		height: 35px;
 		width: 35px;
-	}
-	.rail .round {
-		width: 32px;
-		height: 32px;
 	}
 	.versus {
 		width: 44px;
@@ -1072,32 +1083,6 @@ body.focus {
 	}
 	.hint svg {
 		width: 20px;
-	}
-	#rails {
-		width: 100%;
-		padding: 15px 0 19px;
-	}
-	.strip {
-		overflow-x: auto;
-		justify-content: flex-start;
-		scrollbar-width: none;
-		padding: 3px 16px;
-		scroll-padding-inline: 16px;
-		gap: 9px;
-	}
-	.rail .round {
-		display: none;
-	}
-	.rail {
-		display: block;
-	}
-	.thumb {
-		width: 76px;
-		border-radius: 10px;
-	}
-	.shot {
-		font-size: 11px;
-		gap: 6px;
 	}
 	#specs,
 	#sources {

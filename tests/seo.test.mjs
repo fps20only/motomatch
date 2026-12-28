@@ -3,12 +3,18 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { catalog } from "../shared/catalog.ts";
+import { views } from "../shared/site.ts";
 import { serve } from "./serve.mjs";
 
 const origin = "https://motomatch.chernikov.pro/";
 const canonical = new URL(catalog.featured.path, origin).href;
 const paths = catalog.featured.bikes.map((b) => b.photos);
-const thumbs = catalog.featured.bikes[0].thumbs;
+function anglePaths(size, active) {
+	return views.map(
+		(view, i) =>
+			`images/angles/${size}/${view}${i === active ? "-active" : ""}.webp`,
+	);
+}
 let host;
 let browser;
 before(async () => {
@@ -160,8 +166,8 @@ test("All published gallery assets, table filters and mobile layout work", async
 });
 test("The shared rail fetches only one thumbnail per angle for the display density", async (t) => {
 	for (const [density, variant] of [
-		[1, "small"],
-		[2, "dense"],
+		[1, 240],
+		[2, 480],
 	]) {
 		const p = await visit(t, true, undefined, density);
 		await p.locator(".thumb img").first().waitFor();
@@ -171,15 +177,30 @@ test("The shared rail fetches only one thumbnail per angle for the display densi
 				await Promise.all(nodes.map((img) => img.decode()));
 				return nodes.map((img) => img.currentSrc);
 			});
-		const expected = thumbs.map((pair) => host.url + pair[variant]);
+		const expected = anglePaths(variant, 0).map((path) => host.url + path);
 		assert.deepEqual(selected, expected);
 		const fetched = await p.evaluate(() =>
 			performance
 				.getEntriesByType("resource")
 				.map((entry) => entry.name)
-				.filter((name) => name.includes("-small")),
+				.filter(
+					(name) => name.includes("/images/angles/") || name.includes("-small"),
+				),
 		);
 		assert.deepEqual(fetched.sort(), expected.sort());
+		await p.locator(".shot").nth(7).click();
+		const current = await p.locator(".thumb img").evaluateAll((nodes) =>
+			Promise.all(
+				nodes.map(async (img) => {
+					await img.decode();
+					return img.currentSrc;
+				}),
+			),
+		);
+		assert.deepEqual(
+			current,
+			anglePaths(variant, 7).map((path) => host.url + path),
+		);
 	}
 });
 test("Only adjacent full-size views load after the active pair, including wraparound", async (t) => {
@@ -221,7 +242,10 @@ test("Only adjacent full-size views load after the active pair, including wrapar
 	await p
 		.locator(".thumb img")
 		.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
-	assert.equal(await p.locator('.thumb img[src$="-small.webp"]').count(), 8);
+	assert.equal(
+		await p.locator('.thumb img[src^="/images/angles/240/"]').count(),
+		8,
+	);
 	await checkDownloads([0, 1, 2, 3, 4, 5, 7], [0, 1, 2, 3, 4, 5, 7]);
 });
 test("Data saver skips speculative downloads but still allows rotation", async (t) => {
@@ -403,11 +427,15 @@ test("Catalog routes have unique static pages, canonical URLs and local assets",
 	for (const pair of catalog.comparisons)
 		assert.ok(statSync(`.output/public/${pair.card}`).size > 10000);
 	for (const bike of catalog.models) {
-		for (const file of [
-			...bike.photos,
-			...bike.thumbs.flatMap((t) => [t.small, t.dense]),
-		])
+		for (const file of bike.photos)
 			assert.ok(existsSync(`.output/public/${file}`), file);
+	}
+	for (const size of [240, 480]) {
+		for (const view of views)
+			for (const suffix of ["", "-active"]) {
+				const file = `.output/public/images/angles/${size}/${view}${suffix}.webp`;
+				assert.ok(existsSync(file), file);
+			}
 	}
 	assert.equal(
 		(await p.request.get(`${host.url}compare/unknown/`)).status(),

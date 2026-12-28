@@ -5,7 +5,9 @@ import { chromium } from "playwright";
 import { views } from "../../shared/site.ts";
 
 const dir = fileURLToPath(new URL(".", import.meta.url));
-const output = fileURLToPath(new URL("../../outputs/naked/", import.meta.url));
+const output = fileURLToPath(
+	new URL("../../public/images/angles/", import.meta.url),
+);
 
 const data = readFileSync(`${dir}MotoMatch-Naked.glb`);
 assert.equal(data.readUInt32LE(8), data.length);

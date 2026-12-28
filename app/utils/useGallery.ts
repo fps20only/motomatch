@@ -126,15 +126,14 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		a: number,
 		w: number,
 		h: number,
-		scale?: number,
+		scale: number,
 	) {
-		const thumb = scale === undefined;
 		const gallery = at(bikes, b).gallery;
 		const shot = at(at(layout, b), a);
 		const [, ground, , left, right, reference] = shot;
 		const mid = centre(shot, a);
-		const unit = (scale ?? sharedScale(a, w, h, true)) / reference;
-		const baseline = h * (thumb ? 0.92 : 0.934);
+		const unit = scale / reference;
+		const baseline = h * 0.934;
 		Object.assign(img.style, {
 			width: `${1000 * unit}px`,
 			height: `${((gallery.height * 1000) / gallery.width) * unit}px`,
@@ -143,7 +142,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		});
 		if (gallery.covers) alignLayer(img, b, a, "cover");
 		if (gallery.trim) alignLayer(img, b, a, "trim");
-		if (!thumb && gallery.shadow) {
+		if (gallery.shadow) {
 			const { tilts, contact, span } = gallery.shadow;
 			const shadow = $(`.cell[data-id="${b}"] .shade`);
 			shadow.className = `shade${a % 4 === 2 ? " front" : a % 2 ? " angle" : ""}`;
@@ -171,37 +170,15 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		const photos = all<HTMLImageElement>(".frame img");
 		const width = at(cells, 0).clientWidth;
 		const height = stage.clientHeight;
-		const metre = sharedScale(state.angle, width, height, false);
+		const metre = sharedScale(state.angle, width, height);
 		photos.forEach((img, b) => {
 			position(img, b, state.angle, width, height, metre);
 		});
-		for (const thumb of all<HTMLImageElement>(".thumb img")) {
-			const box = thumb.parentElement;
-			if (box)
-				position(
-					thumb,
-					0,
-					Number(thumb.dataset.a),
-					box.clientWidth,
-					box.clientHeight,
-				);
-		}
 	}
 	function choose(angle: number) {
 		state.angle = ((angle % views.length) + views.length) % views.length;
 	}
 
-	function scrollSelected() {
-		for (const el of all(".strip .shot[aria-pressed=true]")) {
-			const strip = el.parentElement;
-			if (!strip || strip.scrollWidth <= strip.clientWidth) continue;
-			const rect = el.getBoundingClientRect(),
-				outer = strip.getBoundingClientRect();
-			if (rect.right > outer.right - 5 || rect.left < outer.left + 5)
-				strip.scrollLeft +=
-					rect.left - outer.left - strip.clientWidth / 2 + rect.width / 2;
-		}
-	}
 	function pan(x = 0, y = 0) {
 		const stage = stageRef.value;
 		if (!stage) return;
@@ -296,14 +273,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		},
 		{ flush: "post" },
 	);
-	watch(
-		() => [state.angle, state.mode],
-		() => {
-			resize();
-			scrollSelected();
-		},
-		{ flush: "post" },
-	);
+	watch(() => [state.angle, state.mode], resize, { flush: "post" });
 	let gesture: {
 		pointer: number;
 		x: number;
