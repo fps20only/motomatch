@@ -99,7 +99,7 @@ test("Wipe position, zoom, panning, overlay, reset and expanded view", async (t)
 });
 test("Six specification tabs include matching values and comparable weights", async (t) => {
 	const p = await visit(t);
-	const rows = p.locator("tbody tr:visible");
+	const rows = p.locator("tbody tr:has(td):visible");
 	const weight = rows.filter({ hasText: "Снаряжённая масса" });
 	assert.deepEqual(await weight.locator(".value").allTextContents(), [
 		"188 кг",
@@ -131,6 +131,10 @@ test("Six specification tabs include matching values and comparable weights", as
 		await tab.click();
 		assert.equal(await tab.getAttribute("aria-pressed"), "true");
 		assert.equal(await p.locator('.tabs [aria-pressed="true"]').count(), 1);
+		assert.equal(
+			await p.locator('th[scope="rowgroup"]').count(),
+			name === "Все" ? 4 : 0,
+		);
 		assert.equal(await rows.count(), count);
 		const values = await rows
 			.filter({ has: p.getByText(label, { exact: true }) })
@@ -141,6 +145,49 @@ test("Six specification tabs include matching values and comparable weights", as
 	}
 	await p.locator(".tabs button").first().click();
 	assert.equal(await rows.count(), 9);
+});
+test("All specifications appear once under their section headings", async (t) => {
+	const p = await visit(t, 375);
+	await p.getByRole("button", { name: "Все", exact: true }).click();
+	const headings = p.locator('tbody th[scope="rowgroup"]:visible');
+	assert.deepEqual(await headings.allInnerTexts(), [
+		"Двигатель",
+		"Габариты",
+		"Шасси",
+		"Оснащение",
+	]);
+	const labels = await p
+		.locator("tbody")
+		.evaluateAll((groups) =>
+			groups.map((group) =>
+				Array.from(
+					group.querySelectorAll('th[scope="row"]'),
+					(cell) => cell.textContent,
+				),
+			),
+		);
+	assert.deepEqual(
+		labels.map((group) => group.length),
+		[11, 8, 5, 8],
+	);
+	assert.equal(new Set(labels.flat()).size, 32);
+	for (const width of [320, 390, 1280]) {
+		await p.setViewportSize({ width, height: 800 });
+		assert.ok(
+			await headings.evaluateAll((nodes) =>
+				nodes.every(
+					(node) =>
+						node.colSpan === 3 &&
+						Math.abs(node.offsetWidth - node.closest("table").offsetWidth) <= 1,
+				),
+			),
+		);
+	}
+	await p.getByRole("button", { name: "Шасси", exact: true }).click();
+	assert.equal(await headings.count(), 0);
+	assert.equal(await p.locator("tbody tr:visible").count(), 7);
+	await p.getByRole("button", { name: "Все", exact: true }).click();
+	assert.equal(await headings.count(), 4);
 });
 test("Overview and section controls fit without horizontal scrolling", async (t) => {
 	const p = await visit(t, 390);

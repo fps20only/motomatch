@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { comparisons } from "../utils/table";
 
 const overview = [
@@ -19,6 +19,25 @@ const sections = [
 
 // Keep the full table readable before hydration and without JavaScript.
 const category = ref<number | null>(null);
+// For shared specifications, the first non-overview group owns the row in “Все”.
+const allSections = sections.map(({ id, label }) => ({
+	id,
+	label,
+	rows: comparisons.filter(
+		(item) => item.groups.find((group) => group !== 0) === id,
+	),
+}));
+const tableGroups = computed(() => {
+	const selected = category.value;
+	if (selected === null) return allSections;
+	return [
+		{
+			id: selected,
+			label: "",
+			rows: comparisons.filter((item) => item.groups.includes(selected)),
+		},
+	];
+});
 onMounted(() => {
 	category.value = 0;
 });
@@ -61,12 +80,13 @@ onMounted(() => {
 				<th scope="col"><span class="bikeName c">CFMOTO 675NK</span></th>
 			</tr>
 		</thead>
-		<tbody>
-			<tr
-				v-for="item in comparisons"
-				:key="item.label"
-				:hidden="category !== null && !item.groups.includes(category)"
-			>
+		<tbody v-for="group in tableGroups" :key="group.id">
+			<tr v-if="group.label">
+				<th scope="rowgroup" colspan="3" class="spec-heading">
+					{{ group.label }}
+				</th>
+			</tr>
+			<tr v-for="item in group.rows" :key="item.label">
 				<th scope="row">{{ item.label }}</th>
 				<td v-for="(cell, i) in item.cells" :key="i" :class="i ? 'c' : 'v'">
 					<div class="reading">

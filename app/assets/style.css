@@ -821,6 +821,24 @@ thead .bikeName:before {
 	width: 5px;
 	height: 16px;
 }
+.spec-heading {
+	background: #eef3ff;
+	color: var(--ink);
+	font-size: clamp(14px, 1.3vw, 17px);
+	font-weight: 720;
+	letter-spacing: -0.035em;
+	padding-block: 0.75em;
+}
+.spec-heading::before {
+	content: "";
+	display: inline-block;
+	width: 0.26em;
+	height: 0.85em;
+	margin: 0 0.6em 0 0.12em;
+	transform: skewX(-16deg);
+	background: var(--blue);
+	vertical-align: -0.02em;
+}
 td {
 	font-size: 16px;
 	font-weight: 610;
@@ -1345,7 +1363,7 @@ body.focus {
 		bottom: 13px;
 		width: calc(100% - 10px);
 	}
-	th:first-child {
+	thead th:first-child {
 		width: 30%;
 	}
 	thead th:not(:first-child) {

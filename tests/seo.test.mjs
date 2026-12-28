@@ -58,7 +58,11 @@ test("Initial HTML is readable without scripts and names the canonical host", as
 	const p = await visit(t, false);
 	assert.equal(await p.locator("h1").count(), 1);
 	assert.match(await p.locator("h1").textContent(), /VOGE R800.*CFMOTO 675NK/);
-	assert.equal(await p.locator("tbody tr:visible").count(), 32);
+	assert.equal(await p.locator("tbody tr:has(td):visible").count(), 32);
+	assert.equal(
+		await p.locator('tbody th[scope="rowgroup"]:visible').count(),
+		4,
+	);
 	assert.equal(await p.locator("#specs input").count(), 0);
 	assert.equal(await p.getByText(/Только отличия|Преимущества/).count(), 0);
 	assert.equal(
@@ -117,7 +121,11 @@ test("All published gallery assets, table filters and mobile layout work", async
 	await p.locator(".shot").first().waitFor();
 	assert.equal(await p.locator("tbody tr:visible").count(), 9);
 	await p.getByRole("button", { name: "Все", exact: true }).click();
-	assert.equal(await p.locator("tbody tr:visible").count(), 32);
+	assert.equal(await p.locator("tbody tr:has(td):visible").count(), 32);
+	assert.equal(
+		await p.locator('tbody th[scope="rowgroup"]:visible').count(),
+		4,
+	);
 	for (let i = 0; i < 8; i++) {
 		await p.locator(".shot").nth(i).click();
 		await p
