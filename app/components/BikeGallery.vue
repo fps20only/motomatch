@@ -134,9 +134,8 @@ const viewTitle = computed(() =>
 			</div>
 			<div class="arena">
 				<h1>
-					<span class="sr">Сравнение мотоциклов </span
-					><span class="bikeName v">VOGE R800</span>
-					<span class="versus">VS</span>
+					<span class="bikeName v">VOGE R800</span>
+					<span class="versus"> vs </span>
 					<span class="bikeName c">CFMOTO 675NK</span>
 				</h1>
 				<div

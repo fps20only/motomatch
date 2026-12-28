@@ -373,6 +373,7 @@ h1 {
 	background: var(--accent);
 }
 .versus {
+	text-transform: uppercase;
 	position: absolute;
 	left: 50%;
 	top: 54%;
@@ -540,7 +541,7 @@ h1 {
 }
 .merged .versus,
 .zoomed .versus {
-	display: none;
+	clip-path: inset(50%);
 }
 .merged #stage {
 	height: clamp(310px, 32vw, 495px);

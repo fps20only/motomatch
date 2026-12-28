@@ -57,7 +57,10 @@ async function visit(t, js) {
 test("Initial HTML is readable without scripts and names the canonical host", async (t) => {
 	const p = await visit(t, false);
 	assert.equal(await p.locator("h1").count(), 1);
-	assert.match(await p.locator("h1").textContent(), /VOGE R800.*CFMOTO 675NK/);
+	assert.equal(
+		await p.locator("h1").textContent(),
+		"VOGE R800 vs CFMOTO 675NK",
+	);
 	assert.equal(await p.locator("tbody tr:has(td):visible").count(), 32);
 	assert.equal(
 		await p.locator('tbody th[scope="rowgroup"]:visible').count(),
@@ -156,6 +159,10 @@ test("Nuxt hydrates the static comparison and preserves the controls after reloa
 	await p.locator(".shot").nth(2).click();
 	await p.locator("#mono").click();
 	await p.locator('[data-mode="wipe"]').click();
+	assert.equal(
+		await p.locator("h1").textContent(),
+		"VOGE R800 vs CFMOTO 675NK",
+	);
 	assert.equal(await p.locator("#scalePicker, [data-scale]").count(), 0);
 	assert.equal(await p.getByText("По шинам", { exact: false }).count(), 0);
 	assert.equal(await p.locator("#stage.wipe .cover:visible").count(), 2);
