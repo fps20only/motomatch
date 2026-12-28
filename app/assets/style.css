@@ -119,21 +119,6 @@ header {
 	align-items: center;
 	height: 100%;
 }
-.brand {
-	font: var(--display);
-	font-size: 29px;
-	letter-spacing: -0.045em;
-	display: inline-flex;
-	align-items: center;
-	gap: 9px;
-	text-transform: uppercase;
-}
-.brand svg {
-	height: 27px;
-	width: 40px;
-	fill: var(--blue);
-	stroke: none;
-}
 .studio {
 	background: linear-gradient(
 		180deg,
@@ -976,12 +961,6 @@ body.focus {
 	:root {
 		--pad: 3.5vw;
 	}
-	.brand {
-		font-size: 24px;
-	}
-	.brand svg {
-		width: 33px;
-	}
 	.strip {
 		gap: 7px;
 	}
@@ -1126,13 +1105,6 @@ body.focus {
 	}
 	header {
 		height: 60px;
-	}
-	.brand {
-		font-size: 21px;
-		gap: 5px;
-	}
-	.brand svg {
-		width: 27px;
 	}
 	.tools {
 		grid-template-columns: 1fr 1fr;
@@ -1303,9 +1275,6 @@ body.focus {
 	.modes button,
 	.toggle {
 		font-size: 11px;
-	}
-	.brand {
-		font-size: 18px;
 	}
 	h2 {
 		font-size: 18px;

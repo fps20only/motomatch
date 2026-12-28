@@ -297,6 +297,48 @@ test("Only the brand remains in the header and scrolls away with the page", asyn
 		assert.ok(Math.abs((await p.locator("thead").boundingBox()).y) < 1);
 	}
 });
+test("The logo wipes once in both directions and respects reduced motion", async (t) => {
+	const p = await visit(t);
+	const logo = p.getByRole("link", { name: "MotoMatch", exact: true });
+	assert.equal(await logo.getAttribute("href"), "#compare");
+	await logo.hover();
+	assert.equal(
+		await logo.evaluate((el) => el.getAnimations({ subtree: true }).length),
+		0,
+	);
+	await p.mouse.move(0, 0);
+	await p.emulateMedia({ reducedMotion: "no-preference" });
+	// Sample the animation deterministically, even on a busy CI runner.
+	await p.addStyleTag({
+		content: ".brand .sweep { animation-play-state: paused !important }",
+	});
+	const original = await logo.screenshot();
+	await logo.hover();
+	const verifyFrame = async (fraction, expected) => {
+		const positions = await logo.evaluate((el, f) => {
+			for (const animation of el.getAnimations({ subtree: true })) {
+				animation.currentTime =
+					animation.effect.getComputedTiming().endTime * f;
+			}
+			const width = el.querySelector("svg").viewBox.baseVal.width;
+			return Array.from(
+				el.querySelectorAll(".sweep"),
+				(layer) => new DOMMatrix(getComputedStyle(layer).transform).e / width,
+			);
+		}, fraction);
+		assert.equal(positions.length, 2);
+		for (const x of positions) assert.ok(Math.abs(x - expected) < 0.001);
+	};
+	await verifyFrame(0.25, 0.5);
+	await verifyFrame(0.5, 1);
+	assert.ok(!original.equals(await logo.screenshot()));
+	await verifyFrame(0.75, 0.5);
+	await logo.evaluate((el) => {
+		for (const a of el.getAnimations({ subtree: true })) a.finish();
+	});
+	await p.locator(".brand.sweeping").waitFor({ state: "detached" });
+	assert.ok(original.equals(await logo.screenshot()));
+});
 test("Comparison requests go directly to Telegram only", async (t) => {
 	const p = await visit(t);
 	const request = p.getByRole("region", {

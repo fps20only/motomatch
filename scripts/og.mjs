@@ -18,8 +18,8 @@ try {
 	await page.locator("#color").click();
 	await page.addStyleTag({
 		content: `
-header{height:92px}nav,.tools,.hint,#rails{display:none}
-.brand{font-size:38px}.brand svg{width:53px;height:36px}
+header{height:92px}.tools,.hint,#rails{display:none}
+header .head .brand svg{width:268px}
 .head{display:flex;justify-content:space-between}
 .head:after{content:"Сравнение мотоциклов";font-size:25px;font-weight:600}
 .studio{height:538px}h1{font-size:60px;margin-top:30px}

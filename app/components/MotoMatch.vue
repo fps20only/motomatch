@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import BikeGallery from "./BikeGallery.vue";
 import ComparisonRequest from "./ComparisonRequest.vue";
 import GalleryIcons from "./GalleryIcons.vue";
+import MotoMatchLogo from "./MotoMatchLogo.vue";
 import SpecsTable from "./SpecsTable.vue";
 
 defineProps<{ images: string[][] }>();
@@ -17,14 +18,7 @@ onMounted(() => {
 		<GalleryIcons />
 		<header>
 			<div class="wrap head">
-				<a class="brand" href="#compare" aria-label="MotoMatch">
-					<svg viewBox="0 0 46 30" aria-hidden="true">
-						<path
-							d="M0 28 13 2h9L9 28zm13 0L26 2h9l-3 14L41 2h5v26h-8V17l-7 11h-7l2-11-5 11Z"
-						/>
-					</svg
-					>MotoMatch</a
-				>
+				<MotoMatchLogo />
 			</div>
 		</header>
 		<main>
