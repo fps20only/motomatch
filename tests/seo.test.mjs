@@ -151,7 +151,8 @@ test("Nuxt hydrates the static comparison and preserves the controls after reloa
 	await p.locator(".shot").nth(2).click();
 	await p.locator("#mono").click();
 	await p.locator('[data-mode="wipe"]').click();
-	await p.locator('[data-scale="tyres"]').click();
+	assert.equal(await p.locator("#scalePicker, [data-scale]").count(), 0);
+	assert.equal(await p.getByText("По шинам", { exact: false }).count(), 0);
 	assert.equal(await p.locator("#stage.wipe .cover:visible").count(), 2);
 	assert.equal(await p.locator(".frame img[data-index='2']").count(), 2);
 	await p.locator(".tools label").click();

@@ -42,7 +42,7 @@ export function useGallery() {
 	// Coordinates in the original photograph scaled to a width of 1000 units.
 	// x = centre between wheels (profile) or centre of the near tyre (other views).
 	// Reference lengths are comparable within a view:
-	// axle spacing per metre in profile, tyre width head-on, projected near wheel
+	// axle spacing per metre in profile, height per metre head-on, projected near wheel
 	// height in three-quarter views. Only uniform scaling and translation are needed.
 	type Shot = [
 		x: number,
@@ -52,38 +52,41 @@ export function useGallery() {
 		right: number,
 		reference: number,
 	];
+	// Scale front and rear views from ground contact to the highest mirror.
+	function headOn(
+		heightMm: number,
+		x: number,
+		ground: number,
+		top: number,
+		left: number,
+		right: number,
+	): Shot {
+		return [x, ground, top, left, right, ((ground - top) * 1000) / heightMm];
+	}
+	const vogeHeight = 1160;
+	const cfHeight = 1155;
 	const layout: Shot[][] = [
 		[
 			[483.5, 635, 123, 90, 918, 552.5 / 1.405],
 			[278.5, 718, 71, 160, 875, 310],
-			[506, 737.5, 92, 291, 728, 68],
+			headOn(vogeHeight, 506, 737.5, 92, 291, 728),
 			[721.5, 706, 55, 126, 841, 310],
 			[523, 636, 129, 84, 921, 555.5 / 1.405],
 			[277.5, 733, 72, 114, 836, 322],
-			[505, 743, 71, 296, 705, 106],
+			headOn(vogeHeight, 505, 743, 71, 296, 705),
 			[708, 704.5, 76, 160, 873, 319],
 		],
 		[
 			[499.5, 530.5, 137, 191, 809, 430 / 1.4],
 			[343, 545.5, 121, 278, 722, 200],
-			[497.5, 552, 115, 351, 649, 42.5],
+			headOn(cfHeight, 497.5, 552, 115, 351, 649),
 			[666.5, 545, 122, 265, 736, 200],
 			[500, 529, 137, 194, 805, 425 / 1.4],
 			[355, 540.5, 126, 284, 716, 205],
-			[500, 544, 122.5, 365, 635, 62.5],
+			headOn(cfHeight, 500, 544, 122.5, 365, 635),
 			[664.5, 539.5, 127, 268, 732, 205],
 		],
 	];
-	// A nearby tyre can look disproportionately large in a short-lens photo.
-	// Match the full silhouette from tyre contact to the highest mirror by default.
-	const heightMm = [1160, 1155];
-	const axial = (a: number) => a === 2 || a === 6;
-	function referenceFor(b: number, a: number) {
-		const [, ground, top, , , detail] = at(at(layout, b), a);
-		return axial(a) && state.scale === "height"
-			? ((ground - top) * 1000) / at(heightMm, b)
-			: detail;
-	}
 	function centre(shot: Shot, a: number) {
 		const [x, , , , , ref] = shot;
 		if (a % 2 === 0) return x;
@@ -94,12 +97,12 @@ export function useGallery() {
 		const maxHeight = h * (thumb ? 0.83 : a % 4 === 0 ? 0.905 : 0.88);
 		const halfWidth = w * (thumb ? 0.46 : 0.45);
 		return Math.min(
-			...layout.map((views, b) => {
+			...layout.map((views) => {
 				const shot = at(views, a);
-				const [, ground, top, left, right] = shot;
+				const [, ground, top, left, right, reference] = shot;
 				const mid = centre(shot, a);
 				return (
-					referenceFor(b, a) *
+					reference *
 					Math.min(
 						halfWidth / Math.max(mid - left, right - mid),
 						maxHeight / (ground - top),
@@ -111,7 +114,6 @@ export function useGallery() {
 	type Mode = "pair" | "wipe" | "blend";
 	type Config = {
 		mode: Mode;
-		scale: "height" | "tyres";
 		angles: [number, number];
 		linked: boolean;
 		cut: number;
@@ -119,7 +121,6 @@ export function useGallery() {
 	};
 	const defaults = (): Config => ({
 		mode: "pair",
-		scale: "height",
 		angles: [0, 0],
 		linked: true,
 		cut: 50,
@@ -132,7 +133,6 @@ export function useGallery() {
 	const zoomed = ref(false);
 	const wide = ref(false);
 	const stageRef = useTemplateRef<HTMLElement>("stage");
-	const showScale = computed(() => state.angles.some(axial));
 	const hint = computed(() =>
 		zoomed.value
 			? state.mode === "wipe"
@@ -177,9 +177,9 @@ export function useGallery() {
 		thumb = false,
 	) {
 		const shot = at(at(layout, b), a);
-		const [, ground, , left, right] = shot;
+		const [, ground, , left, right, reference] = shot;
 		const mid = centre(shot, a);
-		const unit = sharedScale(a, w, h, thumb) / referenceFor(b, a);
+		const unit = sharedScale(a, w, h, thumb) / reference;
 		const baseline = h * (thumb ? 0.92 : 0.934);
 		Object.assign(img.style, {
 			width: `${1000 * unit}px`,
@@ -291,13 +291,7 @@ export function useGallery() {
 	);
 	watch(mono, (on) => document.documentElement.classList.toggle("mono", on));
 	watch(
-		() => [
-			state.angles[0],
-			state.angles[1],
-			state.scale,
-			state.linked,
-			state.mode,
-		],
+		() => [state.angles[0], state.angles[1], state.linked, state.mode],
 		() => {
 			resize();
 			scrollSelected();
@@ -422,7 +416,6 @@ export function useGallery() {
 		mounted,
 		zoomed,
 		wide,
-		showScale,
 		hint,
 		models,
 		labels,

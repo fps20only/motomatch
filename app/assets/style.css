@@ -53,7 +53,7 @@ fieldset {
 	padding: 0;
 	margin: 0;
 }
-body :is(.divider, .opacity, .hint, #scalePicker)[hidden] {
+body :is(.divider, .opacity, .hint)[hidden] {
 	display: none;
 }
 a {
@@ -537,21 +537,7 @@ h1 {
 	transform: skewY(var(--tilt));
 	transform-origin: var(--origin) 50%;
 }
-#scalePicker {
-	display: flex;
-	gap: 10px;
-	align-items: center;
-	font-size: 13px;
-	color: var(--muted);
-}
-#scalePicker .segments {
-	margin: 0;
-}
-.under :where(#scalePicker) button {
-	min-height: 28px;
-}
 .under {
-	gap: 24px;
 	height: 56px;
 	display: flex;
 	align-items: center;
@@ -1254,14 +1240,6 @@ body.focus {
 	.under {
 		min-height: 40px;
 		height: auto;
-		flex-direction: column;
-		gap: 6px;
-	}
-	#scalePicker {
-		font-size: 12px;
-	}
-	.under:has(#scalePicker:not([hidden])):has(.opacity:not([hidden])) {
-		padding: 4px 0 8px;
 	}
 	.hint {
 		font-size: 12px;

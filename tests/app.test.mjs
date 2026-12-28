@@ -427,13 +427,12 @@ test("Monochrome is reversible at every angle and independent of zoom, split and
 	}
 });
 
-test("Front and rear tyres match in width and stay centred on both screens", async (t) => {
+test("Front and rear tyres stay centred at the height-based scale", async (t) => {
 	const p = await visit(t);
 	for (const width of [1250, 390]) {
 		await p.setViewportSize({ width, height: 840 });
 		for (const angle of [2, 6]) {
 			await p.locator(".shot").nth(angle).click();
-			await p.getByRole("button", { name: "По шинам", exact: true }).click();
 			await p
 				.locator(".frame img")
 				.evaluateAll((nodes) => Promise.all(nodes.map((img) => img.decode())));
@@ -463,10 +462,19 @@ test("Front and rear tyres match in width and stay centred on both screens", asy
 				{ src: `data:image/png;base64,${png.toString("base64")}`, angle },
 			);
 			assert.ok(a.size > 8 && b.size > 8);
-			assert.ok(
-				Math.abs(a.size - b.size) <= 1,
-				JSON.stringify({ width, angle, a, b }),
-			);
+			// Compare each tread against its own photo, preserving perspective.
+			const widths = await p
+				.locator(".frame img")
+				.evaluateAll((nodes) =>
+					nodes.map((img) => img.getBoundingClientRect().width),
+				);
+			const tread = angle === 2 ? [68, 42.5] : [106, 62.5];
+			for (const [i, tyre] of [a, b].entries()) {
+				assert.ok(
+					Math.abs(tyre.size - (widths[i] * tread[i]) / 1000) <= 1,
+					JSON.stringify({ width, angle, a, b, widths }),
+				);
+			}
 			assert.ok(Math.abs(a.offset) <= 1 && Math.abs(b.offset) <= 1);
 		}
 	}
@@ -538,19 +546,19 @@ test("All 675NK photos keep their natural geometry and the steering is upright",
 	}
 });
 
-test("Head-on views default to catalogue height with a shared ground line", async (t) => {
+test("Front and rear views always use catalogue height with a shared ground line", async (t) => {
 	const p = await visit(t);
-	const picker = p.locator("#scalePicker");
-	const height = picker.locator('[data-scale="height"]');
-	assert.equal(await picker.isVisible(), false);
+	const picker = p.locator("#scalePicker, [data-scale]");
+	assert.equal(await picker.count(), 0);
 	for (const width of [1250, 390]) {
 		await p.setViewportSize({ width, height: 840 });
 		for (const mode of ["pair", "wipe", "blend"]) {
 			await p.locator(`[data-mode="${mode}"]`).click();
 			for (const angle of [2, 6]) {
 				await p.locator(".shot").nth(angle).click();
-				assert.equal(await height.isVisible(), true);
-				assert.equal(await height.getAttribute("aria-pressed"), "true");
+				assert.equal(await picker.count(), 0);
+				assert.equal(await p.locator(".hint").isVisible(), mode !== "blend");
+				assert.equal(await p.locator(".opacity").isVisible(), mode === "blend");
 				const [v, c] = await p.locator(".frame img").evaluateAll(
 					async (nodes, a) =>
 						Promise.all(
@@ -585,12 +593,10 @@ test("Head-on views default to catalogue height with a shared ground line", asyn
 			}
 		}
 	}
-	await picker.locator('[data-scale="tyres"]').click();
-	await p.locator(".shot").nth(4).click();
-	assert.equal(await picker.isVisible(), false);
 	await p.locator("#reset").click();
 	await p.locator(".shot").nth(2).click();
-	assert.equal(await height.getAttribute("aria-pressed"), "true");
+	assert.equal(await picker.count(), 0);
+	assert.equal(await p.locator(".hint").isVisible(), true);
 });
 
 test("Only monochrome neutralises the 675NK headlight trim and front fender", async (t) => {

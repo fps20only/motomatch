@@ -10,7 +10,6 @@ const {
 	mounted,
 	zoomed,
 	wide,
-	showScale,
 	hint,
 	models,
 	labels,
@@ -194,30 +193,7 @@ const viewTitle = computed(() =>
 				</div>
 			</div>
 			<div class="under">
-				<div id="scalePicker" :hidden="!showScale">
-					<span>Масштаб</span>
-					<fieldset class="segments" aria-label="Масштаб спереди и сзади">
-						<button
-							type="button"
-							data-scale="height"
-							:aria-pressed="state.scale === 'height'"
-							@click="state.scale = 'height'"
-							title="По высоте мотоцикла от земли до зеркал"
-						>
-							По высоте
-						</button>
-						<button
-							type="button"
-							data-scale="tyres"
-							:aria-pressed="state.scale === 'tyres'"
-							@click="state.scale = 'tyres'"
-							title="По ширине ближайшей шины"
-						>
-							По шинам
-						</button>
-					</fieldset>
-				</div>
-				<div class="hint" :hidden="showScale || state.mode === 'blend'">
+				<div class="hint" :hidden="state.mode === 'blend'">
 					<svg aria-hidden="true">
 						<use :href="zoomed || state.mode === 'wipe' ? '#swipe' : '#turn'" />
 					</svg><span>{{ hint }}</span>
