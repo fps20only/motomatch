@@ -3,18 +3,41 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"check": "biome check --error-on-warnings src tests build.mjs && tsc --noEmit && node build.mjs && node --test tests/*.test.mjs",
-		"build": "node build.mjs"
+		"dev": "nuxt dev",
+		"generate": "nuxt generate",
+		"preview": "node scripts/preview.mjs",
+		"build": "npm run generate",
+		"offline": "node scripts/offline.mjs",
+		"og": "node scripts/og.mjs",
+		"typecheck": "nuxt typecheck",
+		"check": "biome check --error-on-warnings app server shared scripts tests nuxt.config.ts && npm run typecheck && npm run generate && npm run offline && node --test tests/*.test.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.12",
 		"@fontsource-variable/inter": "6.0.1",
 		"@fontsource/barlow-semi-condensed": "6.0.1",
+		"@types/node": "26.6.12",
+		"@vitejs/plugin-vue": "6.1.2",
 		"playwright": "1.66.1",
-		"typescript": "7.1.2"
+		"typescript": "6.0.3",
+		"vite": "8.4.6",
+		"vue-tsc": "3.4.5"
 	},
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/fps20only/motomatch.git"
+	},
+	"dependencies": {
+		"nuxt": "4.7.1",
+		"vue": "3.5.48",
+		"vue-router": "5.7.7"
+	},
+	"overrides": {
+		"readdir-glob": {
+			"minimatch": "11.0.28"
+		},
+		"@mapbox/node-pre-gyp": {
+			"tar": "8.2.3"
+		}
 	}
 }

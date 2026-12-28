@@ -13,3 +13,8 @@
 Thumbs.db
 .idea/
 .vscode/
+
+/.nuxt/
+/.output/
+/.data/
+/.cache/

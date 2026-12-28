@@ -1,0 +1,438 @@
+import {
+	computed,
+	nextTick,
+	onMounted,
+	onUnmounted,
+	reactive,
+	ref,
+	useTemplateRef,
+	watch,
+} from "vue";
+import { at } from "./at";
+export function useGallery() {
+	const $ = <T extends HTMLElement = HTMLElement>(s: string) => {
+		const node = document.querySelector<T>(s);
+		if (!node) throw new Error(s);
+		return node;
+	};
+	const all = <T extends HTMLElement = HTMLElement>(s: string) =>
+		Array.from(document.querySelectorAll<T>(s));
+
+	const models = ["VOGE R800", "CFMOTO 675NK"];
+	const labels = [
+		"Слева",
+		"¾ слева",
+		"Спереди",
+		"¾ справа",
+		"Справа",
+		"Сзади справа",
+		"Сзади",
+		"Сзади слева",
+	];
+	const names = [
+		"слева",
+		"спереди слева",
+		"спереди",
+		"спереди справа",
+		"справа",
+		"сзади справа",
+		"сзади",
+		"сзади слева",
+	];
+	// Coordinates in the original photograph scaled to a width of 1000 units.
+	// x = centre between wheels (profile) or centre of the near tyre (other views).
+	// Reference lengths are comparable within a view:
+	// axle spacing per metre in profile, tyre width head-on, projected near wheel
+	// height in three-quarter views. Only uniform scaling and translation are needed.
+	type Shot = [
+		x: number,
+		ground: number,
+		top: number,
+		left: number,
+		right: number,
+		reference: number,
+	];
+	const layout: Shot[][] = [
+		[
+			[483.5, 635, 123, 90, 918, 552.5 / 1.405],
+			[278.5, 718, 71, 160, 875, 310],
+			[506, 737.5, 92, 291, 728, 68],
+			[721.5, 706, 55, 126, 841, 310],
+			[523, 636, 129, 84, 921, 555.5 / 1.405],
+			[277.5, 733, 72, 114, 836, 322],
+			[505, 743, 71, 296, 705, 106],
+			[708, 704.5, 76, 160, 873, 319],
+		],
+		[
+			[499.5, 530.5, 137, 191, 809, 430 / 1.4],
+			[343, 545.5, 121, 278, 722, 200],
+			[497.5, 552, 115, 351, 649, 42.5],
+			[666.5, 545, 122, 265, 736, 200],
+			[500, 529, 137, 194, 805, 425 / 1.4],
+			[355, 540.5, 126, 284, 716, 205],
+			[500, 544, 122.5, 365, 635, 62.5],
+			[664.5, 539.5, 127, 268, 732, 205],
+		],
+	];
+	// A nearby tyre can look disproportionately large in a short-lens photo.
+	// Match the full silhouette from tyre contact to the highest mirror by default.
+	const heightMm = [1160, 1155];
+	const axial = (a: number) => a === 2 || a === 6;
+	function referenceFor(b: number, a: number) {
+		const [, ground, top, , , detail] = at(at(layout, b), a);
+		return axial(a) && state.scale === "height"
+			? ((ground - top) * 1000) / at(heightMm, b)
+			: detail;
+	}
+	function centre(shot: Shot, a: number) {
+		const [x, , , , , ref] = shot;
+		if (a % 2 === 0) return x;
+		return x + (a % 4 === 1 ? 1 : -1) * 0.72 * ref;
+	}
+	// Fit both photographs together, even when only one selector is moving.
+	function sharedScale(a: number, w: number, h: number, thumb: boolean) {
+		const maxHeight = h * (thumb ? 0.83 : a % 4 === 0 ? 0.905 : 0.88);
+		const halfWidth = w * (thumb ? 0.46 : 0.45);
+		return Math.min(
+			...layout.map((views, b) => {
+				const shot = at(views, a);
+				const [, ground, top, left, right] = shot;
+				const mid = centre(shot, a);
+				return (
+					referenceFor(b, a) *
+					Math.min(
+						halfWidth / Math.max(mid - left, right - mid),
+						maxHeight / (ground - top),
+					)
+				);
+			}),
+		);
+	}
+	type Mode = "pair" | "wipe" | "blend";
+	type Config = {
+		mode: Mode;
+		scale: "height" | "tyres";
+		angles: [number, number];
+		linked: boolean;
+		cut: number;
+		fade: number;
+	};
+	const defaults = (): Config => ({
+		mode: "pair",
+		scale: "height",
+		angles: [0, 0],
+		linked: true,
+		cut: 50,
+		fade: 50,
+	});
+
+	const state = reactive(defaults());
+	const mono = ref(false);
+	const mounted = ref(false);
+	const zoomed = ref(false);
+	const wide = ref(false);
+	const stageRef = useTemplateRef<HTMLElement>("stage");
+	const showScale = computed(() => state.angles.some(axial));
+	const hint = computed(() =>
+		zoomed.value
+			? state.mode === "wipe"
+				? "Тяните за линию или за фото"
+				: "Перетащите для осмотра"
+			: state.mode === "wipe"
+				? "Двигайте шторку"
+				: "Потяните для поворота",
+	);
+	let dx = 0,
+		dy = 0;
+	function alignLayer(
+		img: HTMLImageElement,
+		b: number,
+		a: number,
+		kind: "cover" | "trim",
+	) {
+		const ns = "http://www.w3.org/2000/svg";
+		let layer = img.parentElement?.querySelector<SVGSVGElement>(`.${kind}`);
+		if (!layer) {
+			layer = document.createElementNS(ns, "svg");
+			layer.setAttribute("class", kind);
+			layer.setAttribute("aria-hidden", "true");
+			layer.setAttribute(
+				"viewBox",
+				b === 0 ? "0 0 1000 800" : "0 0 1024 682.8",
+			);
+			layer.setAttribute("preserveAspectRatio", "none");
+			layer.append(document.createElementNS(ns, "use"));
+			img.parentElement?.append(layer);
+		}
+		layer.style.cssText = img.style.cssText;
+		layer.firstElementChild?.setAttribute("href", `#${kind}-${b}-${a}`);
+	}
+
+	function position(
+		img: HTMLImageElement,
+		b: number,
+		a: number,
+		w: number,
+		h: number,
+		thumb = false,
+	) {
+		const shot = at(at(layout, b), a);
+		const [, ground, , left, right] = shot;
+		const mid = centre(shot, a);
+		const unit = sharedScale(a, w, h, thumb) / referenceFor(b, a);
+		const baseline = h * (thumb ? 0.92 : 0.934);
+		Object.assign(img.style, {
+			width: `${1000 * unit}px`,
+			height: `${(b === 0 ? 800 : 1707 / 2.56) * unit}px`,
+			left: `${w * 0.5 - mid * unit}px`,
+			top: `${baseline - ground * unit}px`,
+		});
+		alignLayer(img, b, a, "cover");
+		if (b === 1) alignLayer(img, b, a, "trim");
+		// The upright 675NK series already includes a studio shadow.
+		if (!thumb && b === 0) {
+			const shadow = $(".shade");
+			shadow.className = `shade${a % 4 === 2 ? " front" : a % 2 ? " angle" : ""}`;
+			const nearLeft = a % 4 === 1;
+			const tilts = [0, -9.6, 0, 9, 0, -16, 0, 12];
+			shadow.style.setProperty("--tilt", `${at(tilts, a)}deg`);
+
+			const anchor = nearLeft ? 0.175 : 0.825;
+			shadow.style.setProperty("--origin", `${100 * anchor}%`);
+			// The two shadow lobes are 65% of the shade width apart.
+			const span = [0, 462, 0, 461, 0, 457, 0, 453];
+			const size =
+				a % 2
+					? (at(span, a) * unit) / 0.65
+					: (right - left) * unit * (a % 4 === 2 ? 0.8 : 0.98);
+			const offset = a % 2 ? (shot[0] - mid) * unit - size * anchor : -size / 2;
+			shadow.style.width = `${size}px`;
+			shadow.style.left = `${w / 2 + offset}px`;
+		}
+	}
+
+	function resize() {
+		const stage = stageRef.value;
+		if (!stage) return;
+		const cells = all(".cell");
+		const photos = all<HTMLImageElement>(".frame img");
+		photos.forEach((img, b) => {
+			position(
+				img,
+				b,
+				at(state.angles, b),
+				at(cells, b).clientWidth,
+				stage.clientHeight,
+			);
+		});
+		for (const thumb of all<HTMLImageElement>(".thumb img")) {
+			const box = thumb.parentElement;
+			if (box)
+				position(
+					thumb,
+					Number(thumb.dataset.b),
+					Number(thumb.dataset.a),
+					box.clientWidth,
+					box.clientHeight,
+					true,
+				);
+		}
+	}
+	function choose(b: number, a: number) {
+		const i = (a + 8) % 8;
+		if (state.linked) state.angles = [i, i];
+		else state.angles[b] = i;
+	}
+
+	function scrollSelected() {
+		for (const el of all(".strip .shot[aria-pressed=true]")) {
+			const strip = el.parentElement;
+			if (!strip || strip.scrollWidth <= strip.clientWidth) continue;
+			const rect = el.getBoundingClientRect(),
+				outer = strip.getBoundingClientRect();
+			if (rect.right > outer.right - 5 || rect.left < outer.left + 5)
+				strip.scrollLeft +=
+					rect.left - outer.left - strip.clientWidth / 2 + rect.width / 2;
+		}
+	}
+	function pan(x = 0, y = 0) {
+		const stage = stageRef.value;
+		if (!stage) return;
+		dx = Math.max(-0.365, Math.min(0.365, x));
+		dy = Math.max(-0.365, Math.min(0.365, y));
+		stage.style.setProperty("--dx", `${dx * 100}%`);
+		stage.style.setProperty("--dy", `${dy * 100}%`);
+	}
+
+	function setZoom(next: boolean) {
+		zoomed.value = next;
+		pan();
+	}
+	function reset() {
+		Object.assign(state, defaults());
+		setZoom(false);
+	}
+	function focusView() {
+		wide.value = !wide.value;
+		document.body.classList.toggle("focus", wide.value);
+		$("header").inert = $("#specs").inert = $("#sources").inert = wide.value;
+		$("#compare").scrollTop = 0;
+		resize();
+	}
+	watch(
+		() => state.linked,
+		(linked) => {
+			if (linked) state.angles[1] = state.angles[0];
+		},
+	);
+	watch(
+		() => [state.mode, state.linked],
+		() => setZoom(false),
+	);
+	watch(mono, (on) => document.documentElement.classList.toggle("mono", on));
+	watch(
+		() => [
+			state.angles[0],
+			state.angles[1],
+			state.scale,
+			state.linked,
+			state.mode,
+		],
+		() => {
+			resize();
+			scrollSelected();
+		},
+		{ flush: "post" },
+	);
+	let gesture: {
+		pointer: number;
+		x: number;
+		y: number;
+		b: number;
+		angle: number;
+		sx: number;
+		sy: number;
+		slide: boolean;
+	} | null = null;
+	function pointerDown(e: PointerEvent) {
+		const stage = stageRef.value;
+		if (!stage) return;
+		if (e.button !== 0 || gesture) return;
+		const bounds = stage.getBoundingClientRect();
+		const x = e.clientX - bounds.left;
+		const b =
+			state.mode === "pair"
+				? Number(x > bounds.width / 2)
+				: Number(x > (bounds.width * state.fade) / 100);
+		const slide =
+			state.mode === "wipe" &&
+			(!zoomed.value || Math.abs(x - (bounds.width * state.cut) / 100) < 34);
+		gesture = {
+			pointer: e.pointerId,
+			x: e.clientX,
+			y: e.clientY,
+			b,
+			angle: at(state.angles, b),
+			sx: dx,
+			sy: dy,
+			slide,
+		};
+		stage.setPointerCapture(e.pointerId);
+		stage.classList.add("dragging");
+		if (slide) {
+			$(".wipeRange").focus({ preventScroll: true });
+			state.cut = Math.round((x / bounds.width) * 100);
+		}
+	}
+	function pointerMove(e: PointerEvent) {
+		const stage = stageRef.value;
+		if (!stage) return;
+		const cells = all(".cell");
+		if (!gesture || gesture.pointer !== e.pointerId) return;
+		const g = gesture;
+		const bounds = stage.getBoundingClientRect();
+		const x = e.clientX - g.x;
+		if (g.slide) {
+			state.cut = Math.max(
+				0,
+				Math.min(
+					100,
+					Math.round(((e.clientX - bounds.left) / bounds.width) * 100),
+				),
+			);
+		} else if (zoomed.value)
+			pan(
+				g.sx + x / at(cells, 0).clientWidth,
+				g.sy + (e.clientY - g.y) / bounds.height,
+			);
+		else {
+			const step = Math.round(
+				-x / Math.max(58, Math.min(120, at(cells, 0).clientWidth * 0.19)),
+			);
+			const next = (g.angle + step + 80) % 8;
+			if (next !== state.angles[g.b]) choose(g.b, next);
+		}
+	}
+	function stopDrag() {
+		gesture = null;
+		stageRef.value?.classList.remove("dragging");
+	}
+	function keydown(e: KeyboardEvent) {
+		if (e.key === "Escape") {
+			if (zoomed.value) setZoom(false);
+			else if (wide.value) focusView();
+		}
+		if (
+			(!(e.target instanceof HTMLInputElement) || e.target.id === "sync") &&
+			!e.altKey &&
+			!e.ctrlKey &&
+			!e.metaKey &&
+			["ArrowRight", "ArrowLeft"].includes(e.key)
+		) {
+			const b =
+				e.target instanceof HTMLElement &&
+				e.target.closest(".rail") === $("#rails").children[1]
+					? 1
+					: 0;
+			choose(b, at(state.angles, b) + (e.key === "ArrowRight" ? 1 : -1));
+			e.preventDefault();
+		}
+	}
+	let observer: ResizeObserver | undefined;
+	onMounted(async () => {
+		mounted.value = true;
+		document.addEventListener("keydown", keydown);
+		window.addEventListener("resize", resize);
+		await nextTick();
+		if (!stageRef.value) return;
+		observer = new ResizeObserver(resize);
+		observer.observe(stageRef.value);
+		resize();
+	});
+	onUnmounted(() => {
+		observer?.disconnect();
+		document.removeEventListener("keydown", keydown);
+		window.removeEventListener("resize", resize);
+		document.body.classList.remove("focus");
+		document.documentElement.classList.remove("mono");
+	});
+	return {
+		state,
+		mono,
+		mounted,
+		zoomed,
+		wide,
+		showScale,
+		hint,
+		models,
+		labels,
+		names,
+		choose,
+		setZoom,
+		reset,
+		focusView,
+		pointerDown,
+		pointerMove,
+		stopDrag,
+	};
+}

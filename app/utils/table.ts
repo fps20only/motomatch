@@ -51,9 +51,9 @@ const criteria = new Map<string, { unit: string; lower?: boolean }>([
 const numbers = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 function compare(row: Row) {
 	const [label, a, b] = row;
-	const values = [a, b].map((x) =>
-		Number.parseFloat(x.replaceAll(" ", "").replace(",", ".")),
-	);
+	const parse = (x: string) =>
+		Number.parseFloat(x.replaceAll(" ", "").replace(",", "."));
+	const values: [number, number] = [parse(a), parse(b)];
 	const meter =
 		values.every(Number.isFinite) && !/[/:]/.test(a.replace("об/мин", ""));
 	const rule = criteria.get(label);
@@ -65,29 +65,26 @@ function compare(row: Row) {
 		: `+${gap}${rule.unit}`;
 	return { row, values, meter, advantage: { winner, detail } };
 }
-const comparisons = rows.map(compare);
-export function renderRows() {
-	return comparisons
-		.map(
-			({
-				row: [label, a, b, groups, noteA, noteB],
-				values,
-				meter,
-				advantage,
-			}) => {
-				const cells = [a, b]
-					.map((x, i) => {
-						const extra = i ? noteB : noteA;
-						const ratio = (100 * values[i]) / Math.max(...values);
-						const badge =
-							advantage?.winner === i
-								? `<span class="advantage"><svg aria-hidden="true"><use href="#advantage"/></svg><span class="sr">Преимущество </span>${advantage.detail}</span>`
-								: "";
-						return `<td class="${i ? "c" : "v"}"><div class="reading"><span class="value">${x}</span>${extra ? ` <small>${extra}</small>` : ""}${badge}</div>${meter ? `<span class="bar" aria-hidden="true"><i style="width:${ratio}%"></i></span>` : ""}</td>`;
-					})
-					.join("");
-				return `<tr data-groups="${groups.join(" ")}" data-equal="${a === b}"><th scope="row">${label}</th>${cells}</tr>`;
-			},
-		)
-		.join("\n");
-}
+export const comparisons = rows
+	.map(compare)
+	.map(
+		({
+			row: [label, a, b, groups, noteA, noteB],
+			values,
+			meter,
+			advantage,
+		}) => ({
+			label,
+			groups,
+			equal: a === b,
+			advantage,
+			cells: [a, b].map((value, index) => ({
+				value,
+				note: index === 0 ? noteA : noteB,
+				badge: advantage?.winner === index ? advantage.detail : undefined,
+				width: meter
+					? `${(100 * values[index === 0 ? 0 : 1]) / Math.max(...values)}%`
+					: undefined,
+			})),
+		}),
+	);

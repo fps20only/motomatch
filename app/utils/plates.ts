@@ -1,3 +1,5 @@
+import { at } from "./at";
+
 // Temporary covers for the comparison viewer. Coordinates are relative to the
 // catalogue shots at 1000 units wide for VOGE and 1024 for CFMOTO. The original image stays intact.
 type Area = [
@@ -204,7 +206,7 @@ export function renderCovers() {
 				.join("");
 			const panel =
 				b === 1
-					? `<path fill="${a === 7 ? "#fff6df" : a === 5 ? "#fff9ef" : "#fffbf6"}" opacity="${panels[a][0]}" d="${panels[a][1]}"/>`
+					? `<path fill="${a === 7 ? "#fff6df" : a === 5 ? "#fff9ef" : "#fffbf6"}" opacity="${at(panels, a)[0]}" d="${at(panels, a)[1]}"/>`
 					: "";
 			return `<g id="cover-${b}-${a}">${paths}${panel}</g>`;
 		}),

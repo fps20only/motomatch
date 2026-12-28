@@ -6,58 +6,66 @@
 
 Чтобы рассмотреть разные стороны мотоциклов, отключите «Синхронно». В режиме «Ч/Б» можно сравнить форму облицовки без яркой окраски и надписей. Виды спереди и сзади позволяют переключать масштаб между высотой мотоцикла и шириной шины.
 
-## Запуск
+## Статическая сборка Nuxt 4
 
-Понадобятся Git, Node.js 26.13.1 (версия закреплена в `.nvmrc`) и npm.
+Проект использует Nuxt 4, Vue 3 и TypeScript. Для сборки нужны Node.js 26.13.1 (версия закреплена в `.nvmrc`) и npm.
 
 ```sh
 git clone https://github.com/fps20only/motomatch.git
 cd motomatch
 npm ci
-npm exec -- playwright install chromium
-npm run build
+npm run generate
 ```
 
-Для Linux без системных библиотек Chromium используйте `npm exec -- playwright install --with-deps chromium`. Браузер нужен уже при сборке, чтобы сделать карточку Open Graph размером 1200 × 630.
+Готовый сайт находится в **`.output/public/`**. Команда `npm run generate` запускает [nuxt generate](https://nuxt.com/docs/4.x/api/commands/generate). На хостинге достаточно раздачи статических файлов. При отключённом JavaScript видны обе фотографии в профиль, вся таблица и источники.
 
-Откройте **`outputs/MotoMatch.html`** в браузере. Внутри файла есть фотографии, шрифты, стили и скрипты. Для сравнения интернет не нужен.
+Для локальной проверки готового сайта выполните `npm run preview` и откройте адрес из терминала. Для разработки используйте `npm run dev`. Остановить сервер можно сочетанием Ctrl+C.
 
-Чтобы проверить серверную версию, запустите из корня проекта локальный сервер и откройте адрес из терминала. Для остановки нажмите Ctrl+C.
-
-```sh
-node --input-type=module -e "import { serve } from './tests/serve.mjs'; console.log((await serve()).url)"
-```
-
-## Проверки
-
-```sh
-npm run check
-```
-
-Эту же команду выполняет [GitHub Actions](.github/workflows/check.yml) при каждом push и pull request. Она запускает Biome, проверку типов TypeScript, сборку обеих версий и браузерные тесты. Тесты проверяют в том числе масштаб снимков, фильтры таблицы, работу без сети и доступность содержимого без JavaScript на серверной версии.
+| Команда | Что делает |
+| --- | --- |
+| `npm run dev` | Запускает Nuxt с горячей перезагрузкой |
+| `npm run generate` | Генерирует сайт, в том числе robots.txt и sitemap.xml |
+| `npm run preview` | Раздаёт файлы из .output/public локально по HTTP |
+| `npm run offline` | Собирает те же Vue-компоненты с фотографиями и шрифтами в один файл `outputs/MotoMatch.html` для открытия без сети |
+| `npm run typecheck` | Проверяет типы и Vue-шаблоны |
+| `npm run check` | Выполняет все проверки и обе сборки |
 
 ## Публикация
 
-Загрузите **содержимое `dist/`** в корневой каталог статического сайта. Сохраните структуру `images/` и `fonts/`. В корне должны находиться `index.html`, `style.css`, `app.js`, `icon.svg`, `robots.txt` и `sitemap.xml`. Node.js на сервере не требуется.
+Загрузите **содержимое `.output/public/`** в корневой каталог сайта. Сохраните все файлы и подкаталоги, включая `_nuxt/`, `_payload.json`, `fonts/` и `images/`. В настройках статического хостинга укажите команду сборки `npm run generate` и каталог публикации `.output/public`. Проверьте HTTPS, загрузку скриптов, переключение ракурсов и HTTP 404 для неизвестного адреса.
 
-Сборка рассчитана на `https://motomatch.chernikov.pro/`. Для другого домена измените `base` в [build.mjs](build.mjs) и `origin` в [тестах SEO](tests/seo.test.mjs), затем повторите проверки. После публикации проверьте HTTPS, перенаправление с HTTP, карту сайта и файл `/images/voge-r800-vs-cfmoto-675nk.jpg`. GitHub Actions только проверяет проект. Размещение на хостинге выполняется отдельно.
+Основной адрес — `https://motomatch.chernikov.pro/`. При смене домена обновите `base` в [shared/site.ts](shared/site.ts) и `origin` в [тестах SEO](tests/seo.test.mjs). Затем повторите проверки. В [GitHub Actions](.github/workflows/check.yml) настроена проверка push и pull request, без автоматической публикации.
 
-## Где вносить изменения
+## Проверки и карточка Open Graph
+
+Для тестов и обновления превью установите Chromium. На Linux при необходимости добавьте `--with-deps` перед `chromium`.
+
+```sh
+npm exec -- playwright install chromium
+npm run check
+```
+
+Biome проверяет форматирование и код, Nuxt проверяет типы, а Playwright открывает статическую и автономную версии. Тесты охватывают геометрию снимков, фильтры таблицы, клавиатуру, сенсорное управление, гидратацию и SEO.
+
+Превью 1200 × 630 хранится в [public/images](public/images/voge-r800-vs-cfmoto-675nk.jpg), поэтому для обычной генерации браузер не нужен. Чтобы обновить карточку, выполните `npm run generate`, затем `npm run og`, проверьте изображение и повторите `npm run check`.
+
+## Структура
 
 | Файлы | Назначение |
 | --- | --- |
-| [src/index.html](src/index.html), [src/style.css](src/style.css) | Шаблон, тексты, ссылки на источники, адаптивная вёрстка и фильтры окраски |
-| [src/app.ts](src/app.ts) | Ракурсы, масштаб, управление сравнением и фильтры таблицы |
-| [src/plates.ts](src/plates.ts) | SVG-маски надписей и деталей для режима «Ч/Б» |
-| [src/table.ts](src/table.ts) | Характеристики, единицы измерения и критерии преимуществ |
-| [assets/](assets/) | 16 полноразмерных фотографий и 8 миниатюр |
-| [build.mjs](build.mjs) | Автономный HTML, статический сайт, шрифты, метаданные и превью |
-| [tests/](tests/) | Тесты Node.js и Playwright, локальный HTTP-сервер |
+| [nuxt.config.ts](nuxt.config.ts), [app/app.vue](app/app.vue) | Конфигурация генерации, SEO, Open Graph и JSON-LD |
+| [app/components](app/components) | Страница, галерея, SVG и таблица |
+| [app/utils/useGallery.ts](app/utils/useGallery.ts) | Масштаб, геометрия, жесты и синхронизация |
+| [app/utils/plates.ts](app/utils/plates.ts), [app/assets/style.css](app/assets/style.css) | Маски окраски, стили и локальные шрифты |
+| [app/utils/table.ts](app/utils/table.ts) | Характеристики и критерии преимуществ |
+| [shared/site.ts](shared/site.ts), [server/routes](server/routes) | Адреса изображений, карта сайта и robots.txt |
+| [public/images](public/images) | 16 исходных фотографий, 8 миниатюр и карточка |
+| [scripts](scripts), [tests](tests) | Автономная сборка, превью и тесты |
 
-Правила для агентов и список проверок при изменениях — в [AGENTS.md](AGENTS.md).
+Инструкции для агентов — в [AGENTS.md](AGENTS.md).
 
 ## Источники и права
 
 Сравниваются [глобальная версия VOGE R800](https://www.vogeglobal.com/r800) и [российская версия CFMOTO 675NK](https://cfmoto-moto.ru/product/cfmoto-675nk-abs/). Снаряжённая масса 675NK взята из [руководства владельца, с. 11](https://cfmoto-moto.ru/wp-content/uploads/2025/02/cf675nk_2025_na-sajt.pdf#page=11). Перспектива каталожных фотографий различается. Для точных размеров используйте таблицу.
 
-Фотографии принадлежат соответствующим правообладателям. Источники снимков — [VOGE](https://www.vogeglobal.com/r800) и [CFMOTO Italia](https://cfmotoitaly.it/675nk/). Перед повторным использованием проверьте условия правообладателей. Для шрифтов Inter и Barlow Semi Condensed действует SIL Open Font License. Сборка включает тексты лицензий в `dist/fonts/LICENSE.txt` и автономный HTML.
+Фотографии принадлежат соответствующим правообладателям. Источники снимков — [VOGE](https://www.vogeglobal.com/r800) и [CFMOTO Italia](https://cfmotoitaly.it/675nk/). Перед повторным использованием проверьте условия правообладателей. Для шрифтов Inter и Barlow Semi Condensed действует SIL Open Font License. Сборка включает тексты лицензий в `.output/public/fonts/LICENSE.txt` и автономный HTML.

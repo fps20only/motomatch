@@ -10,23 +10,27 @@ const types = {
 	".webp": "image/webp",
 	".jpg": "image/jpeg",
 	".svg": "image/svg+xml",
+	".json": "application/json",
 	".xml": "application/xml",
 	".txt": "text/plain",
 	".woff2": "font/woff2",
 };
 export async function serve() {
 	const server = createServer(async (req, res) => {
-		const path = req.url === "/" ? "/index.html" : req.url;
+		const pathname = req.url.split("?")[0];
+		const path = pathname === "/" ? "/index.html" : pathname;
 		const type = types[extname(path)];
 		if (
 			!type ||
-			!/^\/(?:fonts\/|images\/)?[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(path)
+			!/^\/(?:fonts\/|images\/|_nuxt\/)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.[a-z0-9]+$/.test(
+				path,
+			)
 		) {
 			res.writeHead(404).end();
 			return;
 		}
 		try {
-			const bytes = await readFile(`dist${path}`);
+			const bytes = await readFile(`.output/public${path}`);
 			res.writeHead(200, { "content-type": type }).end(bytes);
 		} catch {
 			res.writeHead(404).end();

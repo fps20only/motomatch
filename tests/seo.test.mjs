@@ -24,14 +24,30 @@ async function visit(t, js) {
 		viewport: { width: 390, height: 844 },
 	});
 	const issues = [];
+	p.on("console", (msg) => {
+		if (/hydration/i.test(msg.text())) issues.push(msg.text());
+	});
 	p.on("pageerror", (e) => issues.push(e.message));
-	p.on("requestfailed", (req) => issues.push(req.url()));
+	// Chromium blocks Nuxt's modulepreload when JS is deliberately disabled.
+	const blockedModules = [];
+	p.on("requestfailed", (req) => {
+		if (
+			!js &&
+			req.failure()?.errorText === "csp" &&
+			req.url().startsWith(`${host.url}_nuxt/`) &&
+			req.url().endsWith(".js")
+		) {
+			blockedModules.push(req.url());
+		} else issues.push(req.url());
+	});
 	p.on("response", (response) => {
 		if (!response.ok() || !response.url().startsWith(host.url))
 			issues.push(response.url());
 	});
 	p.setDefaultTimeout(4000);
 	t.after(async () => {
+		for (const url of blockedModules)
+			assert.equal((await p.request.get(url)).status(), 200);
 		await p.close();
 		assert.deepEqual(issues, []);
 	});
@@ -119,15 +135,46 @@ test("All published gallery assets, table filters and mobile layout work", async
 		true,
 	);
 });
+test("Nuxt hydrates the static comparison and preserves the controls after reload", async (t) => {
+	const p = await visit(t, true);
+	await p.setViewportSize({ width: 1280, height: 840 });
+	await p.locator(".shot").nth(2).click();
+	await p.locator("#mono").click();
+	await p.locator('[data-mode="wipe"]').click();
+	await p.locator('[data-scale="tyres"]').click();
+	assert.equal(await p.locator("#stage.wipe .cover:visible").count(), 2);
+	assert.equal(await p.locator(".frame img[data-index='2']").count(), 2);
+	await p.locator(".tools label").click();
+	await p.locator(".rail").last().locator(".shot").nth(5).click();
+	assert.deepEqual(
+		await p
+			.locator(".frame img")
+			.evaluateAll((nodes) => nodes.map((img) => img.dataset.index)),
+		["2", "5"],
+	);
+	await p.reload();
+	await p.locator(".shot").first().waitFor();
+	assert.equal(await p.locator("#color").getAttribute("aria-pressed"), "true");
+	assert.equal(await p.locator("#stage.pair img[data-index='0']").count(), 2);
+	assert.equal(await p.locator("tbody tr:visible").count(), 9);
+});
 test("Sitemap and robots agree with production URLs and all original shots exist", async (t) => {
 	const p = await visit(t, true);
-	const images = JSON.parse(await p.locator("#assets").textContent())
-		.slice(0, 2)
-		.flat();
-	const robots = readFileSync("dist/robots.txt", "utf8");
+	const images = [];
+	for (let i = 0; i < 8; i++) {
+		await p.locator(".shot").nth(i).click();
+		const files = await p
+			.locator(".frame img")
+			.evaluateAll((nodes) =>
+				nodes.map((img) => new URL(img.src).pathname.slice(1)),
+			);
+		images[i] = files[0];
+		images[i + 8] = files[1];
+	}
+	const robots = readFileSync(".output/public/robots.txt", "utf8");
 	assert.ok(robots.includes(`Sitemap: ${origin}sitemap.xml`));
-	assert.ok(statSync("dist/index.html").size < 50000);
-	const map = readFileSync("dist/sitemap.xml", "utf8");
+	assert.ok(statSync(".output/public/index.html").size < 50000);
+	const map = readFileSync(".output/public/sitemap.xml", "utf8");
 	const parsed = await p.evaluate((text) => {
 		const xml = new DOMParser().parseFromString(text, "application/xml");
 		return {
@@ -147,5 +194,5 @@ test("Sitemap and robots agree with production URLs and all original shots exist
 		parsed.imgs,
 		images.map((name) => origin + name),
 	);
-	for (const file of images) assert.ok(existsSync(`dist/${file}`));
+	for (const file of images) assert.ok(existsSync(`.output/public/${file}`));
 });
