@@ -40,7 +40,7 @@ const telegram = "fps20only";
 	margin-inline: calc(-1 * var(--overhang));
 	padding: clamp(20px, 3vw, 36px) var(--overhang);
 	border-radius: 20px;
-	background: #f5f6f8;
+	background: var(--panel);
 }
 .cup {
 	width: 1.15em;
@@ -68,7 +68,7 @@ p {
 	padding: 12px 18px;
 	border-radius: 28px;
 	background: var(--ink);
-	color: white;
+	color: var(--page);
 	font-weight: 600;
 	min-height: 46px;
 }

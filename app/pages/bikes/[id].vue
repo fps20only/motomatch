@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { at } from "../../../shared/at";
+import { photoSources } from "../../../shared/responsive";
 import { highlights } from "../../../shared/site";
 
 const id = String(useRoute().params.id);
@@ -36,12 +37,16 @@ pageMeta({
 			}}</span>
 		</h1>
 		<div class="profile">
-			<img
-				:src="`/${photo}`"
-				:width="width"
-				:height="height"
-				:alt="`${bike.name} в профиль`"
-			>
+			<div class="photo-halo">
+				<img
+					sizes="(max-width: 680px) 115vw, 780px"
+					:srcset="photoSources(`/${photo}`, width)"
+					:src="`/${photo}`"
+					:width="width"
+					:height="height"
+					:alt="`${bike.name} в профиль`"
+				>
+			</div>
 			<div>
 				<p>{{ highlights(bike) }}</p>
 				<a href="#specs">Характеристики ↓</a>

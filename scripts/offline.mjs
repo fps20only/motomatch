@@ -3,6 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import { build } from "vite";
 import { catalog } from "../shared/catalog.ts";
 import { angleThumbnails } from "../shared/site.ts";
+import { themeScript } from "../shared/theme.ts";
 
 const slug = process.argv[2];
 const comparison = slug
@@ -35,6 +36,7 @@ function embed(file) {
 }
 const images = {
 	photos: bikes.map((bike) => bike.photos.map(embed)),
+	monoPhotos: bikes.map((bike) => bike.monoPhotos.map(embed)),
 	thumbs: angleThumbnails((_, dense) => ({ src: embed(dense) })),
 };
 const licenses = readFileSync("public/fonts/LICENSE.txt", "utf8");
@@ -44,6 +46,7 @@ writeFileSync(
 	`<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8">
+<script>${themeScript}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${readFileSync("public/icon.svg", "base64")}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${bikes.map((bike) => bike.name).join(" и ")} | MotoMatch</title>

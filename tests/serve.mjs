@@ -24,7 +24,7 @@ export async function serve() {
 		const type = types[extname(path)];
 		if (
 			!type ||
-			!/^\/(?:(?:fonts|images(?:\/angles\/(?:240|480))?|_nuxt)\/|(?:compare|bikes)\/(?:[a-z0-9-]+\/)?)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.[a-z0-9]+$/.test(
+			!/^\/(?:(?:fonts|images(?:\/sizes\/(?:768|1280)(?:\/mono)?|\/mono|\/angles\/(?:240|480))?|_nuxt)\/|(?:compare|bikes)\/(?:[a-z0-9-]+\/)?)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.[a-z0-9]+$/.test(
 				path,
 			)
 		) {

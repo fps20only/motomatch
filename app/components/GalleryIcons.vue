@@ -1,15 +1,3 @@
-<script setup lang="ts">
-import { onMounted, ref } from "vue";
-import type { Pair } from "../../shared/site";
-import { renderCovers } from "../utils/plates";
-
-const props = defineProps<{ bikes: Pair }>();
-const covers = ref("");
-onMounted(() => {
-	covers.value = renderCovers(props.bikes);
-});
-</script>
-
 <template>
 	<svg
 		xmlns="http://www.w3.org/2000/svg"
@@ -19,59 +7,6 @@ onMounted(() => {
 		style="position: absolute;"
 	>
 		<defs>
-			<filter id="soft-edge" x="-25%" y="-50%" width="150%" height="200%">
-				<feGaussianBlur stdDeviation="0.85" />
-			</filter>
-			<g v-html="covers" />
-			<filter
-				id="pearl"
-				color-interpolation-filters="sRGB"
-				x="0%"
-				y="0%"
-				width="100%"
-				height="100%"
-			>
-				<feColorMatrix
-					in="SourceGraphic"
-					values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -28 37 -9 0 -0.12"
-					result="yellow"
-				/>
-				<feMorphology in="yellow" operator="dilate" radius="1" result="paint" />
-				<feColorMatrix in="SourceGraphic" type="saturate" values="0" />
-				<feComponentTransfer>
-					<feFuncR
-						type="table"
-						tableValues="0 .11 .22 .34 .465 .605 .772 .905 1"
-					/>
-					<feFuncG
-						type="table"
-						tableValues="0 .11 .22 .34 .465 .605 .772 .905 1"
-					/>
-					<feFuncB
-						type="table"
-						tableValues="0 .11 .22 .34 .465 .605 .772 .905 1"
-					/>
-				</feComponentTransfer>
-				<feComposite in2="paint" operator="in" />
-				<feComposite in2="SourceGraphic" operator="atop" />
-			</filter>
-			<filter
-				id="graphite"
-				color-interpolation-filters="sRGB"
-				x="0%"
-				y="0%"
-				width="100%"
-				height="100%"
-			>
-				<feColorMatrix
-					in="SourceGraphic"
-					values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -7 0 7 0 -0.85"
-					result="stripe"
-				/>
-				<feColorMatrix in="SourceGraphic" type="saturate" values="0" />
-				<feComposite in2="stripe" operator="in" />
-				<feComposite in2="SourceGraphic" operator="atop" />
-			</filter>
 			<symbol id="advantage" viewBox="0 0 24 24">
 				<circle cx="12" cy="12" r="9.5" />
 				<path d="m7.6 12 3 3 5.9-6" />

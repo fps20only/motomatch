@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { catalog } from "../shared/catalog.ts";
+import { photoVariant, photoWidths } from "../shared/responsive.ts";
 import { views } from "../shared/site.ts";
 import { serve } from "./serve.mjs";
 
@@ -27,12 +28,12 @@ after(async () => {
 	host.close();
 	await browser.close();
 });
-async function visit(t, js, setup, deviceScaleFactor = 1) {
+async function visit(t, js, setup, deviceScaleFactor = 1, width = 390) {
 	const p = await browser.newPage({
 		javaScriptEnabled: js,
 		deviceScaleFactor,
 		reducedMotion: "reduce",
-		viewport: { width: 390, height: 844 },
+		viewport: { width, height: 844 },
 	});
 	const issues = [];
 	p.on("console", (msg) => {
@@ -204,7 +205,7 @@ test("The shared rail fetches only one thumbnail per angle for the display densi
 	}
 });
 test("Only adjacent full-size views load after the active pair, including wraparound", async (t) => {
-	const p = await visit(t, true);
+	const p = await visit(t, true, undefined, 1, 1280);
 	const originals = paths.flat().map((file) => host.url + file);
 	async function checkDownloads(left, right) {
 		const expected = [left, right].flatMap((angles, bike) =>
@@ -248,6 +249,57 @@ test("Only adjacent full-size views load after the active pair, including wrapar
 	);
 	await checkDownloads([0, 1, 2, 3, 4, 5, 7], [0, 1, 2, 3, 4, 5, 7]);
 });
+test("Only the selected paint set loads, including adjacent angles", async (t) => {
+	const p = await visit(t, true, undefined, 1, 1280);
+	const downloads = () =>
+		p.evaluate(() =>
+			performance
+				.getEntriesByType("resource")
+				.map((entry) => new URL(entry.name).pathname)
+				.filter((path) => path.startsWith("/images/mono/"))
+				.sort(),
+		);
+	await p.waitForLoadState("networkidle");
+	assert.deepEqual(await downloads(), []);
+	await p.locator("#mono").click();
+	const checkMono = async (indices) => {
+		const expected = catalog.featured.bikes
+			.flatMap((bike) => indices.map((i) => `/${bike.monoPhotos[i]}`))
+			.sort();
+		await p.waitForFunction(
+			(files) =>
+				files.every(
+					(file) => performance.getEntriesByName(location.origin + file).length,
+				),
+			expected,
+		);
+		assert.deepEqual(await downloads(), expected);
+	};
+	await checkMono([0, 1, 7]);
+	await p.locator(".shot").nth(1).click();
+	const current = await p.locator(".frame img").evaluateAll((nodes) =>
+		Promise.all(
+			nodes.map(async (img) => {
+				await img.decode();
+				return new URL(img.currentSrc).pathname;
+			}),
+		),
+	);
+	assert.deepEqual(
+		current,
+		catalog.featured.bikes.map((bike) => `/${bike.monoPhotos[1]}`),
+	);
+	await checkMono([0, 1, 2, 7]);
+	for (const files of paths)
+		assert.equal(
+			await p.evaluate(
+				(file) =>
+					performance.getEntriesByName(`${location.origin}/${file}`).length,
+				files[2],
+			),
+			0,
+		);
+});
 test("Data saver skips speculative downloads but still allows rotation", async (t) => {
 	const p = await visit(t, true, (page) =>
 		page.addInitScript(() =>
@@ -264,12 +316,17 @@ test("Data saver skips speculative downloads but still allows rotation", async (
 	const loaded = await p.evaluate(() =>
 		performance.getEntriesByType("resource").map((entry) => entry.name),
 	);
-	for (const list of paths) {
-		assert.deepEqual(
-			list.filter((file) => loaded.includes(host.url + file)),
-			[list[0], list[3]],
-		);
-	}
+	const photos = loaded.filter(
+		(url) => url.includes("/images/") && !url.includes("/angles/"),
+	);
+	assert.deepEqual(
+		photos.sort(),
+		paths
+			.flatMap((list) =>
+				[0, 3].map((i) => host.url + photoVariant(list[i], 768)),
+			)
+			.sort(),
+	);
 });
 test("Nuxt restores the comparison from a copied URL and keeps the original canonical", async (t) => {
 	const p = await visit(t, true);
@@ -287,7 +344,10 @@ test("Nuxt restores the comparison from a copied URL and keeps the original cano
 	);
 	assert.equal(await p.locator("#scalePicker, [data-scale]").count(), 0);
 	assert.equal(await p.getByText("По шинам", { exact: false }).count(), 0);
-	assert.equal(await p.locator("#stage.wipe .cover:visible").count(), 2);
+	assert.equal(
+		await p.locator("#stage.wipe img[src^='/images/mono/']:visible").count(),
+		2,
+	);
 	assert.equal(await p.locator(".frame img[data-index='2']").count(), 2);
 	await p.locator(".shot").nth(5).click();
 	await p.locator(".stageRange").press("ArrowRight");
@@ -314,6 +374,12 @@ test("Nuxt restores the comparison from a copied URL and keeps the original cano
 	await p.locator(".shot").first().waitFor();
 	assert.equal(await p.locator("#mono").getAttribute("aria-pressed"), "true");
 	assert.equal(await p.locator(".wipe .stageRange").inputValue(), "51");
+	assert.deepEqual(
+		await p
+			.locator(".wipe .frame img")
+			.evaluateAll((nodes) => nodes.map((img) => img.getAttribute("src"))),
+		catalog.featured.bikes.map((bike) => `/${bike.monoPhotos[5]}`),
+	);
 	assert.equal(await p.locator(".rail").count(), 1);
 	assert.deepEqual(
 		await p
@@ -427,8 +493,15 @@ test("Catalog routes have unique static pages, canonical URLs and local assets",
 	for (const pair of catalog.comparisons)
 		assert.ok(statSync(`.output/public/${pair.card}`).size > 10000);
 	for (const bike of catalog.models) {
-		for (const file of bike.photos)
+		for (const file of [...bike.photos, ...bike.monoPhotos]) {
 			assert.ok(existsSync(`.output/public/${file}`), file);
+			for (const width of photoWidths.filter(
+				(size) => size < bike.gallery.width,
+			)) {
+				const variant = photoVariant(file, width);
+				assert.ok(existsSync(`.output/public/${variant}`), variant);
+			}
+		}
 	}
 	for (const size of [240, 480]) {
 		for (const view of views)
@@ -518,4 +591,114 @@ test("The favicon and home screen icon are linked and decodable", async (t) => {
 		["icon", "/icon.svg", 48, 48],
 		["apple-touch-icon", "/apple-touch-icon.png", 180, 180],
 	]);
+});
+
+test("Theme overrides apply before hydration and persist on the catalog and bike pages", async (t) => {
+	const page = await visit(t, true, (p) =>
+		p.emulateMedia({ colorScheme: "dark" }),
+	);
+	const system = page.getByRole("radio", { name: "Системная" });
+	await system.waitFor();
+	assert.ok(await system.isChecked());
+	const color = () =>
+		page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+	const dark = await color();
+	await page.getByRole("radio", { name: "Светлая" }).check();
+	const light = await color();
+	assert.notEqual(light, dark);
+	for (const path of [
+		"bikes/",
+		catalog.models[0].path.slice(1),
+		"compare/",
+		catalog.featured.path.slice(1),
+	]) {
+		await page.waitForLoadState("networkidle");
+		await page.goto(host.url + path);
+		const selected = page.getByRole("radio", { name: "Светлая" });
+		await selected.waitFor();
+		assert.ok(await selected.isChecked());
+		assert.equal(await color(), light);
+		assert.ok(
+			await page
+				.locator("head script:not([src])")
+				.evaluateAll((nodes) =>
+					nodes.some((n) => n.textContent.includes("motomatch-theme")),
+				),
+		);
+	}
+	await system.check();
+	await page.waitForLoadState("networkidle");
+	assert.equal(await color(), dark);
+});
+test("The system palette works on static HTML and the switch works without storage", async (t) => {
+	const noJs = await visit(t, false, (p) =>
+		p.emulateMedia({ colorScheme: "dark" }),
+	);
+	const dark = await noJs.evaluate(
+		() => getComputedStyle(document.body).backgroundColor,
+	);
+	assert.equal(await noJs.locator(".theme-picker").count(), 0);
+	const page = await visit(t, true, (p) =>
+		p.addInitScript(() =>
+			Object.defineProperty(window, "localStorage", {
+				get() {
+					throw new Error("blocked");
+				},
+			}),
+		),
+	);
+	await page.getByRole("radio", { name: "Тёмная" }).check();
+	assert.equal(
+		await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+		dark,
+	);
+});
+
+test("Phone photos load one responsive size, including neighbours, and use masters on zoom", async (t) => {
+	const p = await visit(t, true, undefined, 2);
+	const loaded = () =>
+		p.evaluate(() =>
+			performance
+				.getEntriesByType("resource")
+				.map((e) => new URL(e.name).pathname.slice(1))
+				.filter(
+					(path) => path.startsWith("images/") && !path.includes("/angles/"),
+				)
+				.sort(),
+		);
+	const expected = [];
+	async function check(mono, width, angles) {
+		const active = catalog.featured.bikes.map((bike) =>
+			(mono ? bike.monoPhotos : bike.photos).map((src) =>
+				width ? photoVariant(src, width) : src,
+			),
+		);
+		expected.push(...active.flatMap((list) => angles.map((i) => list[i])));
+		await p.waitForFunction(
+			(files) =>
+				files.every(
+					(file) =>
+						performance.getEntriesByName(new URL(file, location.origin).href)
+							.length,
+				),
+			expected,
+		);
+		const current = await p
+			.locator(".frame img")
+			.evaluateAll((nodes) =>
+				nodes.map((el) => new URL(el.currentSrc).pathname.slice(1)),
+			);
+		assert.deepEqual(
+			current,
+			active.map((list) => list[angles[0]]),
+		);
+		assert.deepEqual(await loaded(), expected.sort());
+	}
+	await check(false, 768, [0, 1, 7]);
+	await p.locator("#mono").click();
+	await check(true, 768, [0, 1, 7]);
+	await p.locator("#full").click();
+	await check(true, 1280, [0, 1, 7]);
+	await p.locator("#magnify").click();
+	await check(true, null, [0]);
 });

@@ -10,7 +10,8 @@ import {
 } from "vue";
 import { at } from "../../shared/at";
 import { geometry } from "../../shared/geometry";
-import { type Pair, views } from "../../shared/site";
+import { photoSources } from "../../shared/responsive";
+import { type GalleryImages, type Pair, views } from "../../shared/site";
 
 import { useUrlState } from "./useUrlState";
 
@@ -21,10 +22,10 @@ function percentage(value: string | null) {
 }
 
 function offset(value: string | null) {
-	return value && /^-?\d{1,2}(\.\d)?$/.test(value) ? Number(value) / 100 : 0;
+	return value && /^-?\d{1,3}(\.\d)?$/.test(value) ? Number(value) / 100 : 0;
 }
 
-export function useGallery(bikes: Pair, images: string[][]) {
+export function useGallery(bikes: Pair, images: GalleryImages) {
 	const $ = <T extends HTMLElement = HTMLElement>(s: string) => {
 		const node = document.querySelector<T>(s);
 		if (!node) throw new Error(s);
@@ -33,16 +34,6 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	const all = <T extends HTMLElement = HTMLElement>(s: string) =>
 		Array.from(document.querySelectorAll<T>(s));
 
-	const labels = [
-		"Слева",
-		"¾ слева",
-		"Спереди",
-		"¾ справа",
-		"Справа",
-		"Сзади справа",
-		"Сзади",
-		"Сзади слева",
-	];
 	const names = [
 		"слева",
 		"спереди слева",
@@ -71,7 +62,8 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	const state = reactive(defaults());
 	const mono = ref(false);
 	const mounted = ref(false);
-	const zoomed = ref(false);
+	const magnification = ref(1);
+	const zoomed = computed(() => magnification.value > 1);
 	const wide = ref(false);
 	const stageRef = useTemplateRef<HTMLElement>("stage");
 	const heldBy = ref<"space" | "pointer" | null>(null);
@@ -96,30 +88,6 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	});
 	const positionOffset = reactive({ x: 0, y: 0 });
 	const dragging = ref(false);
-	function alignLayer(
-		img: HTMLImageElement,
-		b: number,
-		a: number,
-		kind: "cover" | "trim",
-	) {
-		const ns = "http://www.w3.org/2000/svg";
-		let layer = img.parentElement?.querySelector<SVGSVGElement>(`.${kind}`);
-		if (!layer) {
-			layer = document.createElementNS(ns, "svg");
-			layer.setAttribute("class", kind);
-			layer.setAttribute("aria-hidden", "true");
-			layer.setAttribute(
-				"viewBox",
-				at(bikes, b).gallery.viewBox ?? "0 0 1000 1000",
-			);
-			layer.setAttribute("preserveAspectRatio", "none");
-			layer.append(document.createElementNS(ns, "use"));
-			img.parentElement?.append(layer);
-		}
-		layer.style.cssText = img.style.cssText;
-		layer.firstElementChild?.setAttribute("href", `#${kind}-${b}-${a}`);
-	}
-
 	function position(
 		img: HTMLImageElement,
 		b: number,
@@ -140,8 +108,6 @@ export function useGallery(bikes: Pair, images: string[][]) {
 			left: `${w * 0.5 - mid * unit}px`,
 			top: `${baseline - ground * unit}px`,
 		});
-		if (gallery.covers) alignLayer(img, b, a, "cover");
-		if (gallery.trim) alignLayer(img, b, a, "trim");
 		if (gallery.shadow) {
 			const { tilts, contact, span } = gallery.shadow;
 			const shadow = $(`.cell[data-id="${b}"] .shade`);
@@ -169,7 +135,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		const cells = all(".cell");
 		const photos = all<HTMLImageElement>(".frame img");
 		const width = at(cells, 0).clientWidth;
-		const height = stage.clientHeight;
+		const height = at(cells, 0).clientHeight;
 		const metre = sharedScale(state.angle, width, height);
 		photos.forEach((img, b) => {
 			position(img, b, state.angle, width, height, metre);
@@ -182,15 +148,17 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	function pan(x = 0, y = 0) {
 		const stage = stageRef.value;
 		if (!stage) return;
-		positionOffset.x = Math.max(-0.365, Math.min(0.365, x));
-		positionOffset.y = Math.max(-0.365, Math.min(0.365, y));
+		const limit = (magnification.value - 1) / 2;
+		positionOffset.x = Math.max(-limit, Math.min(limit, x));
+		positionOffset.y = Math.max(-limit, Math.min(limit, y));
+		stage.style.setProperty("--magnification", String(magnification.value));
 		stage.style.setProperty("--dx", `${positionOffset.x * 100}%`);
 		stage.style.setProperty("--dy", `${positionOffset.y * 100}%`);
 	}
 
 	function setZoom(next: boolean) {
 		cancelInteraction();
-		zoomed.value = next;
+		magnification.value = next ? 1.75 : 1;
 		pan();
 	}
 	function reset() {
@@ -214,7 +182,10 @@ export function useGallery(bikes: Pair, images: string[][]) {
 			state.cut = percentage(params.get("cut"));
 			state.fade = percentage(params.get("fade"));
 			mono.value = params.get("mono") === "1";
-			zoomed.value = params.get("zoom") === "1";
+			const zoom = Number(params.get("zoom"));
+			// Old shared links use 1 for the original magnifier button.
+			magnification.value =
+				zoom === 1 ? 1.75 : zoom > 1 && zoom <= 3 ? zoom : 1;
 			if (zoomed.value) pan(offset(params.get("x")), offset(params.get("y")));
 			else pan();
 			if (wide.value !== (params.get("full") === "1")) focusView();
@@ -230,19 +201,32 @@ export function useGallery(bikes: Pair, images: string[][]) {
 				cut: state.cut === 50 ? undefined : state.cut,
 				fade: state.fade === 50 ? undefined : state.fade,
 				mono: mono.value ? 1 : undefined,
-				zoom: zoomed.value ? 1 : undefined,
+				zoom: zoomed.value
+					? magnification.value === 1.75
+						? 1
+						: magnification.value
+					: undefined,
 				x: Math.round(positionOffset.x * 1000) / 10 || undefined,
 				y: Math.round(positionOffset.y * 1000) / 10 || undefined,
 				full: wide.value ? 1 : undefined,
 			};
 		},
 	);
-	watch(mono, (on) => document.documentElement.classList.toggle("mono", on));
+	const photos = computed(() =>
+		mono.value ? images.monoPhotos : images.photos,
+	);
+	const photoSizes = computed(() => {
+		if (zoomed.value) return "2560px";
+		if (state.mode !== "pair") return "(max-width: 1000px) 100vw, 2560px";
+		if (wide.value)
+			return "(max-width: 680px) and (orientation: portrait) 100vw, (max-width: 1000px) 59vw, 2560px";
+		return "(max-width: 1000px) 59vw, 2560px";
+	});
 	const warmed = new Set<string>();
 	watch(
-		[mounted, () => state.angle],
-		async ([ready, angle], _, onCleanup) => {
-			if (!ready) return;
+		[mounted, () => state.angle, photos, photoSizes],
+		async ([ready, angle, activePhotos, sizes], _, onCleanup) => {
+			if (!ready || zoomed.value) return;
 			const { connection } = navigator as Navigator & {
 				connection?: { saveData?: boolean; effectiveType?: string };
 			};
@@ -257,25 +241,60 @@ export function useGallery(bikes: Pair, images: string[][]) {
 			const frames = all<HTMLImageElement>(".frame img");
 			await Promise.allSettled(frames.map((img) => img.decode()));
 			if (stale) return;
-			images.forEach((shots, bike) => {
-				if (at(frames, bike).naturalWidth) warmed.add(at(shots, angle));
+			activePhotos.forEach((shots, bike) => {
+				if (at(frames, bike).naturalWidth) warmed.add(sizes + at(shots, angle));
 				for (const step of [-1, 1]) {
 					const src = at(shots, (angle + step + shots.length) % shots.length);
-					if (warmed.has(src)) continue;
-					warmed.add(src);
+					const key = sizes + src;
+					if (warmed.has(key)) continue;
+					warmed.add(key);
 					const image = new Image();
 					image.fetchPriority = "low";
 					image.decoding = "async";
+					const candidates = photoSources(src, at(bikes, bike).gallery.width);
+					if (candidates) {
+						image.sizes = sizes;
+						image.srcset = candidates;
+					}
 					image.src = src;
-					image.decode().catch(() => warmed.delete(src));
+					image.decode().catch(() => warmed.delete(key));
 				}
 			});
 		},
 		{ flush: "post" },
 	);
 	watch(() => [state.angle, state.mode], resize, { flush: "post" });
+	type Point = { x: number; y: number };
+	let lastTap: (Point & { time: number; cut: number }) | null = null;
+	let pinch: {
+		first: Point;
+		second: Point;
+		secondId: number;
+		distance: number;
+		startZoom: number;
+		frame: DOMRect;
+		anchor: Point;
+	} | null = null;
+	function cellAt(x: number, y: number) {
+		const [first, second] = all(".cell").map((el) =>
+			el.getBoundingClientRect(),
+		);
+		if (!first || !second) throw Error("Missing comparison frame");
+		return x >= second.left && y >= second.top ? second : first;
+	}
+	function relative(frame: DOMRect, x: number, y: number) {
+		return {
+			x: (x - frame.left) / frame.width - 0.5,
+			y: (y - frame.top) / frame.height - 0.5,
+		};
+	}
 	let gesture: {
 		pointer: number;
+		touch: boolean;
+		startTime: number;
+		current: Point;
+		cut: number;
+		moved: boolean;
 		x: number;
 		y: number;
 		angle: number;
@@ -290,13 +309,49 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	// Space activation on buttons reached by keyboard.
 	let clickedButton: Element | null = null;
 	function rememberButton(e: PointerEvent) {
+		if (e.target instanceof Element && e.target.closest("button"))
+			lastTap = null;
 		clickedButton =
 			e.target instanceof Element ? e.target.closest("button") : null;
 	}
 	function pointerDown(e: PointerEvent) {
 		const stage = stageRef.value;
 		if (!stage) return;
-		if (e.button !== 0 || gesture || heldBy.value) return;
+		if (e.button !== 0) return;
+		const touch = e.pointerType === "touch";
+		if (touch && gesture?.touch && !pinch && gesture.pointer !== e.pointerId) {
+			const first = gesture.current;
+			const second = { x: e.clientX, y: e.clientY };
+			const frame = cellAt(first.x, first.y);
+			const mid = relative(
+				frame,
+				(first.x + second.x) / 2,
+				(first.y + second.y) / 2,
+			);
+			window.clearTimeout(gesture.holdTimer);
+			heldBy.value = null;
+			lastTap = null;
+			state.cut = gesture.cut;
+			const z = magnification.value;
+			pinch = {
+				first,
+				second,
+				secondId: e.pointerId,
+				frame,
+				startZoom: z,
+				distance: Math.max(
+					1,
+					Math.hypot(first.x - second.x, first.y - second.y),
+				),
+				anchor: {
+					x: (mid.x - positionOffset.x) / z,
+					y: (mid.y - positionOffset.y) / z,
+				},
+			};
+			stage.setPointerCapture(e.pointerId);
+			return;
+		}
+		if (gesture || heldBy.value || !e.isPrimary) return;
 		const bounds = stage.getBoundingClientRect();
 		const x = e.clientX - bounds.left;
 		const nearDivider =
@@ -310,6 +365,11 @@ export function useGallery(bikes: Pair, images: string[][]) {
 					: state.mode;
 		gesture = {
 			pointer: e.pointerId,
+			touch,
+			startTime: e.timeStamp,
+			current: { x: e.clientX, y: e.clientY },
+			cut: state.cut,
+			moved: false,
 			x: e.clientX,
 			y: e.clientY,
 			angle: state.angle,
@@ -334,11 +394,37 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	function pointerMove(e: PointerEvent) {
 		const stage = stageRef.value;
 		if (!stage) return;
-		if (!gesture || gesture.pointer !== e.pointerId) return;
+		if (!gesture) return;
+		if (pinch) {
+			if (e.pointerId !== gesture.pointer && e.pointerId !== pinch.secondId)
+				return;
+			const { first, second, frame, anchor, distance, startZoom } = pinch;
+			const point = e.pointerId === gesture.pointer ? first : second;
+			point.x = e.clientX;
+			point.y = e.clientY;
+			// Keep the same detail under the midpoint of the two fingers.
+			const mid = relative(
+				frame,
+				(first.x + second.x) / 2,
+				(first.y + second.y) / 2,
+			);
+			const ratio =
+				Math.hypot(first.x - second.x, first.y - second.y) / distance;
+			const z = Math.max(
+				1,
+				Math.min(3, Math.round(startZoom * ratio * 100) / 100),
+			);
+			magnification.value = z;
+			pan(mid.x - anchor.x * z, mid.y - anchor.y * z);
+			return;
+		}
+		if (gesture.pointer !== e.pointerId) return;
 		const g = gesture;
+		g.current = { x: e.clientX, y: e.clientY };
 		const bounds = stage.getBoundingClientRect();
 		const x = e.clientX - g.x;
 		const y = e.clientY - g.y;
+		if (Math.hypot(x, y) > 8) g.moved = true;
 		if (g.holdTimer !== undefined) {
 			if (Math.max(Math.abs(x), Math.abs(y)) < 6) return;
 			window.clearTimeout(g.holdTimer);
@@ -365,7 +451,10 @@ export function useGallery(bikes: Pair, images: string[][]) {
 				),
 			);
 		} else if (g.action === "pan")
-			pan(g.sx + x / $(".cell").clientWidth, g.sy + y / bounds.height);
+			pan(
+				g.sx + x / $(".cell").clientWidth,
+				g.sy + y / $(".cell").clientHeight,
+			);
 		else {
 			const step = Math.round(
 				-x / Math.max(58, Math.min(120, $(".cell").clientWidth * 0.19)),
@@ -374,7 +463,42 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		}
 	}
 	function stopDrag(e?: PointerEvent) {
-		if (!gesture || (e && gesture.pointer !== e.pointerId)) return;
+		if (
+			!gesture ||
+			(e && gesture.pointer !== e.pointerId && pinch?.secondId !== e.pointerId)
+		)
+			return;
+		const tap =
+			!pinch &&
+			gesture.touch &&
+			!gesture.moved &&
+			e?.type === "pointerup" &&
+			!heldBy.value &&
+			e.timeStamp - gesture.startTime < 250;
+		if (tap && e) {
+			if (
+				lastTap &&
+				e.timeStamp - lastTap.time < 320 &&
+				Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24
+			) {
+				state.cut = lastTap.cut;
+				const { x, y } = relative(
+					cellAt(e.clientX, e.clientY),
+					e.clientX,
+					e.clientY,
+				);
+				magnification.value = zoomed.value ? 1 : 2;
+				pan(-x, -y);
+				lastTap = null;
+			} else
+				lastTap = {
+					x: e.clientX,
+					y: e.clientY,
+					time: e.timeStamp,
+					cut: gesture.cut,
+				};
+		} else lastTap = null;
+		pinch = null;
 		window.clearTimeout(gesture.holdTimer);
 		if (heldBy.value === "pointer") {
 			if (e?.type === "pointerup") state.fade = 100;
@@ -386,6 +510,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 	}
 	function cancelInteraction() {
 		stopDrag();
+		lastTap = null;
 		heldBy.value = null;
 	}
 	function keyup(e: KeyboardEvent) {
@@ -451,6 +576,7 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		if (!stageRef.value) return;
 		observer = new ResizeObserver(resize);
 		observer.observe(stageRef.value);
+		observer.observe($(".cell"));
 		resize();
 	});
 	onUnmounted(() => {
@@ -462,12 +588,13 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		document.removeEventListener("visibilitychange", cancelInteraction);
 		window.removeEventListener("resize", resize);
 		document.body.classList.remove("focus");
-		document.documentElement.classList.remove("mono");
 	});
 	return {
 		staticFrames,
 		state,
 		mono,
+		photos,
+		photoSizes,
 		mounted,
 		zoomed,
 		wide,
@@ -475,7 +602,6 @@ export function useGallery(bikes: Pair, images: string[][]) {
 		heldBy,
 		rememberButton,
 		comparisonValue,
-		labels,
 		names,
 		choose,
 		setZoom,

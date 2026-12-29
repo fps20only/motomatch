@@ -17,6 +17,7 @@ const browser = await chromium.launch(
 const host = await serve();
 try {
 	const page = await browser.newPage({
+		colorScheme: "light",
 		viewport: { width: 1200, height: 630 },
 		reducedMotion: "reduce",
 	});
@@ -28,7 +29,7 @@ try {
 		await page.locator("#color").click();
 		await page.addStyleTag({
 			content: `
-header{height:92px}.tools,.hint,#rails{display:none}
+header{height:92px}.tools,.hint,#rails,.head .theme-picker{display:none}
 header .head .brand svg{width:216px}
 .head{display:flex;justify-content:space-between}
 .head:after{content:"Сравнение мотоциклов";font-size:25px;font-weight:600}

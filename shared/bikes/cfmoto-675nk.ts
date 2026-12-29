@@ -1,6 +1,5 @@
 import { defineBike } from "../site.ts";
 import { tyre } from "../specs.ts";
-import * as masks from "./cfmoto-675nk-masks.ts";
 export default defineBike({
 	id: "cfmoto-675nk",
 	brand: "CFMOTO",
@@ -65,10 +64,6 @@ export default defineBike({
 	gallery: {
 		width: 2560,
 		height: 1707,
-		filter: "graphite",
-		viewBox: "0 0 1024 682.8",
-		...masks,
-
 		shots: [
 			[499.5, 530.5, 137, 191, 809, 430],
 			[278.52, 545.5, 121, 278, 722, 200],

@@ -65,12 +65,12 @@ function preview(event: PointerEvent) {
 				href="#mm-logo"
 				clip-path="url(#mm-reveal)"
 				fill="var(--ink)"
-				color="var(--blue)"
+				color="var(--brand-blue)"
 			/>
 			<g class="sweep handle">
 				<g :transform="divider">
 					<path d="M0 -20v40" stroke="white" stroke-width="4" />
-					<path d="M0 -20v40" stroke="var(--blue)" stroke-width="2" />
+					<path d="M0 -20v40" stroke="var(--brand-blue)" stroke-width="2" />
 				</g>
 				<circle cy="24" r="9" stroke="white" stroke-width="1.5" />
 				<path
@@ -94,7 +94,7 @@ function preview(event: PointerEvent) {
 .brand svg {
 	width: clamp(136px, 14.5vw, 180px);
 	height: auto;
-	fill: var(--blue);
+	fill: var(--brand-blue);
 	stroke: none;
 	overflow: visible;
 	pointer-events: none;

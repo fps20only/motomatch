@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { at } from "../../shared/at";
+import { photoSources } from "../../shared/responsive";
 import type { GalleryImages, Pair } from "../../shared/site";
 import { useGallery } from "../utils/useGallery";
 
@@ -13,6 +14,8 @@ const {
 	staticFrames,
 	state,
 	mono,
+	photos,
+	photoSizes,
 	mounted,
 	zoomed,
 	wide,
@@ -20,7 +23,6 @@ const {
 	heldBy,
 	rememberButton,
 	comparisonValue,
-	labels,
 	names,
 	choose,
 	setZoom,
@@ -29,7 +31,7 @@ const {
 	pointerDown,
 	pointerMove,
 	stopDrag,
-} = useGallery(bikes, props.images.photos);
+} = useGallery(bikes, props.images);
 const titles = names.map(
 	(name) => name.charAt(0).toUpperCase() + name.slice(1),
 );
@@ -159,35 +161,41 @@ const viewTitle = computed(() =>
 					@pointercancel="stopDrag"
 					@lostpointercapture="stopDrag"
 				>
-					<div
-						v-for="(bike, b) in bikes"
-						:key="bike.id"
-						class="cell"
-						:data-id="b"
-						:style="{
-							opacity:
-								state.mode === 'blend'
-									? b
-										? comparisonValue / 100
-										: 1 - comparisonValue / 100
-									: 1,
-						}"
-					>
+					<div class="photos photo-halo">
 						<div
-							class="frame"
-							:data-filter="bike.gallery.filter"
-							:style="staticFrames[b]"
+							v-for="(bike, b) in bikes"
+							:key="bike.id"
+							class="cell"
+							:data-id="b"
+							:style="{
+								opacity:
+									state.mode === 'blend'
+										? b
+											? comparisonValue / 100
+											: 1 - comparisonValue / 100
+										: 1,
+							}"
 						>
-							<div v-if="bike.gallery.shadow" class="shade"></div>
-							<img
-								draggable="false"
-								:width="bike.gallery.width"
-								:height="bike.gallery.height"
-								fetchpriority="high"
-								:src="at(at(images.photos, b), state.angle)"
-								:alt="`${bike.name}, вид ${names[state.angle]}`"
-								:data-index="state.angle"
-							>
+							<div class="frame" :style="staticFrames[b]">
+								<div v-if="bike.gallery.shadow" class="shade"></div>
+								<img
+									draggable="false"
+									:width="bike.gallery.width"
+									:height="bike.gallery.height"
+									fetchpriority="high"
+									:sizes="photoSizes"
+									:srcset="
+										photoSources(
+											at(at(photos, b), state.angle),
+											bike.gallery.width,
+										)
+									"
+									:src="at(at(photos, b), state.angle)"
+									:alt="`${bike.name}, вид ${names[state.angle]}`"
+									:data-index="state.angle"
+									:data-source-format="bike.format"
+								>
+							</div>
 						</div>
 					</div>
 					<div class="divider" :hidden="state.mode !== 'wipe'">
@@ -257,16 +265,16 @@ const viewTitle = computed(() =>
 				<fieldset class="strip" aria-label="Общий ракурс">
 					<button
 						type="button"
-						v-for="(label, a) in labels"
+						v-for="(title, a) in titles"
 						:key="a"
 						class="shot"
-						:title="titles[a]"
-						:aria-label="titles[a]"
+						:title="title"
+						:aria-label="title"
 						:aria-pressed="state.angle === a"
 						@click="choose(a)"
 					>
-						<span class="thumb"
-							><img
+						<span class="thumb">
+							<img
 								draggable="false"
 								alt=""
 								decoding="async"
@@ -276,8 +284,8 @@ const viewTitle = computed(() =>
 								v-bind="
 									at(images.thumbs, a)[state.angle === a ? 'active' : 'regular']
 								"
-							></span
-						>{{ label }}
+							>
+						</span>
 					</button>
 				</fieldset>
 				<button

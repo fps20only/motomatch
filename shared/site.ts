@@ -1,4 +1,3 @@
-import type { Area } from "./masks.ts";
 import { type Dimensions, readings, type Specs } from "./specs.ts";
 
 export const base = "https://motomatch.chernikov.pro/";
@@ -27,11 +26,6 @@ export type Shot = [number, number, number, number, number, number];
 type PhotoSet = {
 	width: number;
 	height: number;
-	filter: "pearl" | "graphite" | "neutral";
-	viewBox?: string;
-	covers?: Area[][];
-	trim?: string[];
-	panels?: [number, string][];
 	shadow?: { tilts: number[]; contact: number[]; span: number[] };
 	shots: Landmarks[];
 };
@@ -53,9 +47,6 @@ export function defineBike(model: Model) {
 	const { id, brand, dimensions: d, gallery: g } = model;
 	for (const list of [
 		g.shots,
-		g.covers,
-		g.trim,
-		g.panels,
 		g.shadow?.tilts,
 		g.shadow?.contact,
 		g.shadow?.span,
@@ -90,6 +81,7 @@ export function defineBike(model: Model) {
 		gallery: { ...g, shots },
 		specs: readings(d, model.specs),
 		photos: views.map((view) => `images/${id}-${view}.${model.format}`),
+		monoPhotos: views.map((view) => `images/mono/${id}-${view}.webp`),
 	};
 }
 export type Bike = ReturnType<typeof defineBike>;
@@ -160,11 +152,13 @@ export function angleThumbnails(
 }
 export type GalleryImages = {
 	photos: string[][];
+	monoPhotos: string[][];
 	thumbs: ReturnType<typeof angleThumbnails>;
 };
 export function webImages(bikes: Pair): GalleryImages {
 	return {
 		photos: bikes.map((bike) => bike.photos.map((file) => `/${file}`)),
+		monoPhotos: bikes.map((bike) => bike.monoPhotos.map((file) => `/${file}`)),
 		thumbs: angleThumbnails((small, dense) => ({
 			srcset: `/${dense} 2x`,
 			src: `/${small}`,

@@ -7,6 +7,8 @@ import ComparisonRequest from "./ComparisonRequest.vue";
 import GalleryIcons from "./GalleryIcons.vue";
 import MotoMatchLogo from "./MotoMatchLogo.vue";
 import SpecsTable from "./SpecsTable.vue";
+import StudioFilters from "./StudioFilters.vue";
+import ThemePicker from "./ThemePicker.vue";
 
 const { comparison, images, offline } = defineProps<{
 	comparison: Comparison;
@@ -22,12 +24,14 @@ onMounted(() => {
 
 <template>
 	<div :class="{ static: !mounted }">
-		<GalleryIcons :bikes="bikes" />
+		<GalleryIcons />
 		<header>
 			<div class="wrap head">
 				<MotoMatchLogo />
+				<ThemePicker />
 			</div>
 		</header>
+		<StudioFilters />
 		<main>
 			<BikeGallery :bikes="bikes" :images="images" />
 			<section class="wrap" id="specs">

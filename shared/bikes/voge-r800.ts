@@ -1,6 +1,5 @@
 import { defineBike } from "../site.ts";
 import { tyre } from "../specs.ts";
-import * as masks from "./voge-r800-masks.ts";
 export default defineBike({
 	id: "voge-r800",
 	brand: "VOGE",
@@ -60,9 +59,6 @@ export default defineBike({
 	gallery: {
 		width: 2560,
 		height: 2048,
-		filter: "pearl",
-		viewBox: "0 0 1000 800",
-		...masks,
 		shadow: {
 			tilts: [0, -9.6, 0, 9, 0, -16, 0, 12],
 			contact: [0, 278.5, 0, 721.5, 0, 277.5, 0, 708],

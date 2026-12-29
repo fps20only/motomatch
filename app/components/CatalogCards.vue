@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Listing } from "../../shared/catalog";
+import { photoSources } from "../../shared/responsive";
 
 defineProps<{ items: Listing[] }>();
 </script>
@@ -13,8 +14,10 @@ defineProps<{ items: Listing[] }>();
 						><span class="bikeName" :style="{ '--accent': bike.accent }">{{
 							bike.name
 						}}</span>
-						<span class="card-photo" :style="bike.frame"
+						<span class="card-photo photo-halo" :style="bike.frame"
 							><img
+								sizes="(max-width: 680px) 90vw, 520px"
+								:srcset="photoSources(bike.photo, bike.width)"
 								:src="bike.photo"
 								:width="bike.width"
 								:height="bike.height"

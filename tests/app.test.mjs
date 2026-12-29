@@ -75,6 +75,32 @@ test("Model accents match across gallery and specs", async (t) => {
 		assert.ok(colors.length > 0 && colors.every((value) => value === color));
 	}
 });
+test("Angle buttons keep full hover and accessible names without visible captions", async (t) => {
+	const p = await visit(t);
+	const titles = [
+		"Слева",
+		"Спереди слева",
+		"Спереди",
+		"Спереди справа",
+		"Справа",
+		"Сзади справа",
+		"Сзади",
+		"Сзади слева",
+	];
+	const shots = p.locator(".shot");
+	assert.deepEqual(
+		await shots.evaluateAll((buttons) =>
+			buttons.map((button) => [
+				button.textContent.trim(),
+				button.title,
+				button.getAttribute("aria-label"),
+			]),
+		),
+		titles.map((title) => ["", title, title]),
+	);
+	await shots.nth(1).hover();
+	assert.deepEqual(await angles(p), [0, 0]);
+});
 test("One offline rail decodes eight compact embedded thumbnails", async (t) => {
 	const p = await visit(t);
 	const widths = await p.locator(".thumb img").evaluateAll((nodes) =>
@@ -234,6 +260,27 @@ test("Switching modes preserves headings, stage and controls in both layouts", a
 							];
 						}),
 					);
+				// In portrait full view the two captions travel with their stacked photos.
+				if (expanded && width <= 680) {
+					const [, heading, first, second, stage] = boxes;
+					const cells = await p
+						.locator(".cell")
+						.evaluateAll((nodes) =>
+							nodes.map((el) => el.getBoundingClientRect().toJSON()),
+						);
+					for (const [i, label] of [first, second].entries()) {
+						assert.equal(label[3], heading[3]);
+						assert.equal(label[4], heading[4]);
+						assert.equal(label[2], mode === "pair" ? width : width / 2);
+						assert.equal(label[0], mode === "pair" ? 0 : (i * width) / 2);
+						if (mode === "pair") {
+							assert.ok(label[1] + label[3] <= cells[i].top + 1);
+							if (i === 1) assert.ok(label[1] > cells[0].bottom);
+						} else assert.equal(label[1], heading[1]);
+					}
+					assert.ok(stage[1] >= heading[1] + heading[3]);
+					boxes.splice(2, 2);
+				}
 				initial ??= boxes;
 				assert.deepEqual(
 					boxes,
@@ -275,6 +322,10 @@ test("Space compares the two bikes without scrolling or activating other control
 	assert.deepEqual(await angles(p), [3, 3]);
 	assert.equal(await p.evaluate(() => scrollY), top);
 	await p.locator(".brand").focus();
+	await p.keyboard.press("Tab");
+	assert.equal(await p.locator(".theme-picker input:checked:focus").count(), 1);
+	await p.keyboard.press("Space");
+	await assertBlend(p, 100);
 	await p.keyboard.press("Tab");
 	assert.equal(await p.locator("#mono:focus").count(), 1);
 	await p.keyboard.press("Space");
@@ -614,13 +665,14 @@ test("Advantages show the correct model and margin, without ranking ties or miss
 	await p.getByRole("button", { name: "Оснащение" }).click();
 	assert.equal(await wins.count(), 1);
 });
-test("Only the brand remains in the header and scrolls away with the page", async (t) => {
+test("The brand and theme picker scroll away with the page", async (t) => {
 	const p = await visit(t);
 	for (const width of [1440, 390, 320]) {
 		await p.setViewportSize({ width, height: 820 });
 		await p.evaluate(() => window.scrollTo(0, 0));
 		assert.equal(await p.locator("header nav,header button,dialog").count(), 0);
 		assert.equal(await p.locator("header a").count(), 1);
+		assert.equal(await p.locator("header input[name=theme]").count(), 3);
 		const brand = p.locator("header .brand");
 		const logo = await brand.boundingBox();
 		assert.ok(logo.y >= 0 && logo.x >= 0 && logo.x + logo.width <= width);
@@ -804,25 +856,33 @@ test("Monochrome is reversible at every angle and independent of zoom and split"
 			await p.locator(".brand svg").evaluate((el) => getComputedStyle(el).fill),
 			"rgb(36, 91, 244)",
 		);
-		const filters = await p
-			.locator(".frame")
-			.evaluateAll((nodes) => nodes.map((el) => getComputedStyle(el).filter));
-		assert.deepEqual(
-			filters,
-			on ? ['url("#pearl")', 'url("#graphite")'] : ["none", "none"],
+		assert.equal(await p.locator(".frame svg, #pearl, #graphite").count(), 0);
+		const shots = await p.locator(".frame img").evaluateAll(async (nodes) =>
+			Promise.all(
+				nodes.map(async (img) => {
+					await img.decode();
+					return {
+						src: img.currentSrc,
+						index: Number(img.dataset.index),
+						width: img.naturalWidth,
+						height: img.naturalHeight,
+					};
+				}),
+			),
 		);
-		assert.equal(await p.locator(".frame .cover:visible").count(), on ? 2 : 0);
-		assert.ok(
-			await p
-				.locator(".cover use")
-				.evaluateAll((nodes) =>
-					nodes.every((el) =>
-						document
-							.querySelector(el.getAttribute("href"))
-							?.querySelector("path"),
-					),
-				),
-		);
+		assert.equal(shots.length, bikes.length);
+		for (const [i, bike] of bikes.entries()) {
+			const { src, index, width, height } = shots[i];
+			const file = (on ? bike.monoPhotos : bike.photos)[index];
+			assert.ok(
+				src.split(",")[1] === readFileSync(`public/${file}`, "base64"),
+				file,
+			);
+			assert.deepEqual(
+				[width, height],
+				[bike.gallery.width, bike.gallery.height],
+			);
+		}
 	};
 	await mode(false);
 	await p.locator("#mono").click();
@@ -849,12 +909,6 @@ test("Monochrome is reversible at every angle and independent of zoom and split"
 		await p.locator("#mono").click();
 		await mode(true);
 		assert.deepEqual(await angles(p), [n, n]);
-		assert.deepEqual(
-			await p
-				.locator(".frame .cover use")
-				.evaluateAll((nodes) => nodes.map((el) => el.getAttribute("href"))),
-			[`#cover-0-${n}`, `#cover-1-${n}`],
-		);
 	}
 	for (const width of [320, 375, 390, 680, 704, 980, 1001, 1024, 1440]) {
 		await p.setViewportSize({ width, height: 820 });
@@ -1147,6 +1201,7 @@ test("Only monochrome neutralises the 675NK headlight trim and front fender", as
 		await cf.evaluate((img) => img.decode());
 		const box = await cf.boundingBox();
 		const sample = async () => {
+			await cf.evaluate((img) => img.decode());
 			const png = await p.screenshot({
 				clip: {
 					x: Math.round(box.x + (x * box.width) / 1024) - 2,
@@ -1177,5 +1232,203 @@ test("Only monochrome neutralises the 675NK headlight trim and front fender", as
 		assert.ok(Math.abs(await sample()) <= 5);
 		await p.locator("#color").click();
 		assert.equal(await sample(), original);
+	}
+});
+
+test("Only dark photos share a single halo across comparison modes", async (t) => {
+	const p = await visit(t);
+	const group = p.locator("#stage .photo-halo");
+	const effect = () => group.evaluate((el) => getComputedStyle(el).filter);
+	const floor = () =>
+		p
+			.locator("#stage")
+			.evaluate((el) => getComputedStyle(el, "::before").content);
+	const frames = () =>
+		p
+			.locator(".frame img")
+			.evaluateAll((nodes) =>
+				nodes.map((el) => el.getBoundingClientRect().toJSON()),
+			);
+	assert.equal(await effect(), "none");
+	assert.equal(await floor(), "none");
+	const before = await frames();
+	await p.emulateMedia({ colorScheme: "dark" });
+	assert.deepEqual(await frames(), before);
+	const halo = await effect();
+	assert.match(halo, /^drop-shadow\(/);
+	assert.notEqual(await floor(), "none");
+	for (const mode of ["pair", "wipe", "blend"]) {
+		await p.locator(`[data-mode=${mode}]`).click();
+		assert.equal(await group.locator(".cell").count(), 2);
+		assert.equal(await effect(), halo);
+		assert.equal(await group.locator(".divider, .stageRange").count(), 0);
+	}
+	await p.locator('input[value="light"]').check();
+	assert.equal(await effect(), "none");
+	assert.equal(await floor(), "none");
+	await p.locator('input[value="dark"]').check();
+	assert.equal(await effect(), halo);
+	assert.notEqual(await floor(), "none");
+});
+test("Offline theme follows the system, remembers an override and leaves the gallery alone", async (t) => {
+	const page = await visit(t, 390);
+	const radio = (value) => page.locator(`input[name=theme][value="${value}"]`);
+	const background = () =>
+		page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+	const checkBrand = async () => {
+		const colors = await page
+			.locator(".brand svg")
+			.evaluate((svg) => [
+				getComputedStyle(svg).fill,
+				getComputedStyle(svg.querySelector("use[clip-path]")).color,
+				getComputedStyle(svg.querySelector(".handle > g path:last-child"))
+					.stroke,
+				getComputedStyle(svg.querySelector(".handle circle")).fill,
+			]);
+		assert.deepEqual(colors, Array(4).fill("rgb(36, 91, 244)"));
+	};
+	const system = radio("system");
+	assert.ok(await system.isChecked());
+	await page.locator(".shot").nth(3).tap();
+	await page.locator("#mono").tap();
+	const url = page.url();
+	const light = await background();
+	await checkBrand();
+	await page.emulateMedia({ colorScheme: "dark" });
+	const dark = await background();
+	assert.notEqual(dark, light);
+	await checkBrand();
+	await radio("light").tap();
+	assert.equal(await background(), light);
+	assert.equal(page.url(), url);
+	assert.deepEqual(await angles(page), [3, 3]);
+	assert.equal(
+		await page.locator("#mono").getAttribute("aria-pressed"),
+		"true",
+	);
+	await page.reload();
+	await radio("light").waitFor();
+	assert.ok(await radio("light").isChecked());
+	assert.equal(await background(), light);
+	await radio("light").press("ArrowRight");
+	assert.ok(await radio("dark").isChecked());
+	assert.deepEqual(await angles(page), [3, 3]);
+	await page.emulateMedia({ colorScheme: "light" });
+	assert.equal(await background(), dark);
+	await checkBrand();
+	await system.tap();
+	assert.equal(await background(), light);
+	await page.reload();
+	await system.waitFor();
+	assert.ok(await system.isChecked());
+});
+
+test("Portrait comparison stacks the photos, keeps one scale and fits on phones", async (t) => {
+	const p = await visit(t, 390);
+	const boxes = () =>
+		p
+			.locator(".cell")
+			.evaluateAll((nodes) =>
+				nodes.map((el) => el.getBoundingClientRect().toJSON()),
+			);
+	const width = () =>
+		p
+			.locator(".frame img")
+			.first()
+			.evaluate((el) => el.getBoundingClientRect().width);
+	const initial = await width();
+	await p.locator("#full").tap();
+	assert.ok((await width()) > initial * 1.8);
+	for (const [w, h] of [
+		[320, 568],
+		[375, 667],
+		[390, 844],
+		[430, 932],
+		[568, 320],
+		[667, 375],
+		[844, 390],
+		[932, 430],
+	]) {
+		await p.setViewportSize({ width: w, height: h });
+		for (const mode of ["pair", "wipe", "blend"]) {
+			await p.locator(`[data-mode=${mode}]`).tap();
+			const [a, b] = await boxes();
+			assert.equal(a.width, b.width);
+			assert.ok(Math.abs(a.height - b.height) <= 1);
+			if (mode !== "pair") assert.deepEqual(a, b);
+			else if (h > w) assert.ok(a.bottom < b.top && a.width === w);
+			else assert.ok(a.right === b.left && a.top === b.top);
+			const viewport = await p
+				.locator("#compare")
+				.evaluate((el) => [el.scrollWidth, el.scrollHeight]);
+			assert.deepEqual(viewport, [w, h]);
+			const controls = await p
+				.locator(".actions,.modes,.tones,.shot")
+				.evaluateAll((nodes) =>
+					nodes.map((el) => el.getBoundingClientRect().toJSON()),
+				);
+			for (const r of controls)
+				assert.ok(r.left >= 0 && r.right <= w && r.top >= 0 && r.bottom <= h);
+			assert.ok(
+				controls[1].bottom <= controls[0].top ||
+					(controls[0].right <= controls[1].left &&
+						controls[1].right <= controls[2].left),
+			);
+		}
+	}
+});
+test("Touch zoom follows the selected detail on both bikes and restores the URL", async (t) => {
+	const p = await visit(t, 390);
+	await p.locator("#full").tap();
+	const session = await p.context().newCDPSession(p);
+	const touch = (type, points = []) =>
+		session.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+		});
+	const box = await p.locator(".cell").last().boundingBox();
+	const y = Math.round(box.y + box.height / 2);
+	const pinch = async (start, end) => {
+		await touch("touchStart", [
+			[130 - start, y],
+			[130 + start, y],
+		]);
+		await touch("touchMove", [
+			[130 - end, y],
+			[130 + end, y],
+		]);
+		await touch("touchEnd");
+	};
+	const scale = () =>
+		p
+			.locator(".frame")
+			.evaluateAll((nodes) =>
+				nodes.map((el) => new DOMMatrix(getComputedStyle(el).transform).a),
+			);
+	await pinch(40, 90);
+	assert.deepEqual(await scale(), [2.25, 2.25]);
+	assert.deepEqual(await angles(p), [0, 0]);
+	const params = new URL(p.url()).searchParams;
+	assert.equal(params.get("zoom"), "2.25");
+	assert.ok(Math.abs(Number(params.get("x")) - 20.8) < 0.2);
+	await p.reload();
+	await p.locator("body.focus .studio.zoomed").waitFor();
+	assert.deepEqual(await scale(), [2.25, 2.25]);
+	await pinch(90, 35);
+	assert.deepEqual(await scale(), [1, 1]);
+	await p.touchscreen.tap(275, y);
+	await p.touchscreen.tap(275, y);
+	assert.deepEqual(await scale(), [2, 2]);
+	assert.ok(Number(new URL(p.url()).searchParams.get("x")) < 0);
+	await p.touchscreen.tap(275, y);
+	await p.touchscreen.tap(275, y);
+	assert.deepEqual(await scale(), [1, 1]);
+	for (const mode of ["wipe", "blend"]) {
+		await p.locator(`[data-mode=${mode}]`).tap();
+		await pinch(30, 100);
+		assert.deepEqual(await scale(), [3, 3]);
+		assert.equal(await p.locator(".stageRange").inputValue(), "50");
+		await p.locator("#reset").tap();
+		assert.deepEqual(await scale(), [1, 1]);
 	}
 });

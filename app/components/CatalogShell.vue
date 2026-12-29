@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import StudioFilters from "./StudioFilters.vue";
+import ThemePicker from "./ThemePicker.vue";
 import "../assets/catalog.css";
 </script>
 <template>
 	<header>
-		<div class="wrap head"><MotoMatchLogo href="/" /></div>
+		<div class="wrap head">
+			<MotoMatchLogo href="/" />
+			<ThemePicker />
+		</div>
 	</header>
+	<StudioFilters />
 	<main class="wrap catalog">
 		<div class="catalog-nav">
 			<a

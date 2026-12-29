@@ -3,7 +3,9 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"predev": "node scripts/photos.mjs",
 		"dev": "nuxt dev",
+		"pregenerate": "node scripts/photos.mjs",
 		"generate": "nuxt generate",
 		"postgenerate": "node scripts/og.mjs --missing",
 		"preview": "node scripts/preview.mjs",

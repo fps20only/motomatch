@@ -34,7 +34,7 @@
 .catalog .card {
 	display: block;
 	border-radius: 20px;
-	background: linear-gradient(#f6f7f9, #e8ebef);
+	background: linear-gradient(var(--studio-top), var(--studio-floor));
 	padding: clamp(16px, 2.4vw, 36px);
 
 	border: 1px solid var(--line);
@@ -87,20 +87,20 @@
 	top: 93.4%;
 	left: 50%;
 	transform: var(--photo-anchor);
-	mix-blend-mode: multiply;
+	mix-blend-mode: var(--photo-blend);
 }
 .catalog .profile img {
 	display: block;
 	width: 100%;
 	height: auto;
-	mix-blend-mode: multiply;
+	mix-blend-mode: var(--photo-blend);
 }
 .catalog .profile {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	align-items: center;
 	gap: 24px;
-	background: #f4f5f7;
+	background: var(--panel);
 	border-radius: 18px;
 	padding: 0 5%;
 	margin: 24px 0;
