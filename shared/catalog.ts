@@ -1,3 +1,4 @@
+import { added } from "./added.ts";
 import { at } from "./at.ts";
 import cf from "./bikes/cfmoto-675nk.ts";
 import voge from "./bikes/voge-r800.ts";
@@ -5,7 +6,7 @@ import { geometry } from "./geometry.ts";
 import { type Bike, createCatalog, highlights } from "./site.ts";
 
 export const catalog = createCatalog(
-	[voge, cf],
+	[voge, cf, ...added.map(({ bike }) => bike)],
 	[
 		{
 			ids: [voge.id, cf.id],
@@ -35,6 +36,9 @@ export const catalog = createCatalog(
 				},
 			],
 		},
+		...added.flatMap(({ bike, against }) =>
+			against.map((id) => ({ ids: [id, bike.id] as [string, string] })),
+		),
 	],
 );
 

@@ -11,10 +11,12 @@
 		"preview": "node scripts/preview.mjs",
 		"build": "npm run generate",
 		"offline": "node scripts/offline.mjs",
+		"studio": "node scripts/studio/build.mjs",
+		"bike:add": "node scripts/studio/add.mjs",
 		"icons": "node scripts/icons.mjs",
 		"og": "node scripts/og.mjs",
 		"typecheck": "nuxt typecheck",
-		"check": "biome check --error-on-warnings app server shared scripts tests nuxt.config.ts && npm run typecheck && npm run generate && npm run offline && node --test tests/*.test.mjs"
+		"check": "biome check --error-on-warnings app server shared scripts tests nuxt.config.ts && npm run typecheck && npm run generate && npm run offline && npm run studio && node --test tests/*.test.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.12",
