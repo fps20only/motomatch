@@ -62,9 +62,13 @@ npm run generate
 
 ## Публикация
 
-Загрузите **содержимое `.output/public/`** в корневой каталог сайта. Сохраните все файлы и подкаталоги, включая `compare/`, `bikes/`, `_nuxt/`, `_payload.json`, `fonts/` и `images/`. В настройках статического хостинга укажите команду сборки `npm run generate` и каталог публикации `.output/public`. Для вложенных страниц открывайте `index.html` из соответствующей папки. Проверьте HTTPS, загрузку скриптов, переключение ракурсов и HTTP 404 для неизвестного адреса.
+[MotoMatch](https://motomatch.chernikov.pro/) обновляется при каждом push в `main`, включая слияние pull request. [GitHub Actions](.github/workflows/check.yml) запускает `npm run check`. После успешной проверки отдельная задача публикует содержимое `.output/public/` из этой же сборки. Другие ветки и pull request проходят только проверку. Если за время проверки в `main` появился новый коммит, устаревшая сборка пропускается.
 
-Основной адрес — `https://motomatch.chernikov.pro/`. При смене домена обновите `base` в [shared/site.ts](shared/site.ts) и `origin` в [тестах SEO](tests/seo.test.mjs). Затем повторите проверки. В [GitHub Actions](.github/workflows/check.yml) настроена проверка push и pull request, без автоматической публикации.
+Окружение GitHub `production` доступно только ветке `main`. В нём хранятся секреты `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` и `DEPLOY_KEY`. Для ключа пользователя `motomatch` в `authorized_keys` указаны ограничения `restrict,command="/usr/local/libexec/motomatch-publish"`. На сервере установлены [обработчик публикации](deploy/publish.py) и [конфигурация Nginx](deploy/nginx.conf). Их обновляют отдельно с правами администратора. Закрытый ключ в репозиторий не добавляйте.
+
+Сервер распаковывает сайт в отдельный каталог, проверяет файлы и переключает ссылку `/srv/motomatch/current`. В `/srv/motomatch/releases/` остаются текущая и две предыдущие сборки. При ошибке распаковки активная версия сохраняется. После переключения задача сверяет [SHA опубликованного коммита](https://motomatch.chernikov.pro/release.txt) и проверяет главную, оба каталога и карту сайта по HTTPS. Для отката через Git отмените проблемный коммит командой `git revert <sha>` и отправьте новый коммит в `main`.
+
+При смене домена обновите `base` в [shared/site.ts](shared/site.ts), `origin` в [тестах SEO](tests/seo.test.mjs), адреса в workflow, сертификат и конфигурацию Nginx. Затем повторите проверки.
 
 ## Проверки и карточка Open Graph
 
